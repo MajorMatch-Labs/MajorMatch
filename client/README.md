@@ -4,7 +4,7 @@ MajorMatch giúp sinh viên so sánh các hướng chuyên ngành và tìm ra k�
 
 [![Trang chủ MajorMatch và hai cách bắt đầu](docs/demo/home.png)](docs/demo/majormatch-demo.mp4)
 
-[**Xem video hướng dẫn (MP4, phụ đề tiếng Việt)**](docs/demo/majormatch-demo.mp4) · [Ảnh khảo sát](docs/demo/survey.png) · [Ảnh báo cáo mẫu](docs/demo/sample-report.png)
+[**Xem video hướng dẫn (51 giây, có lời đọc và phụ đề tiếng Việt)**](docs/demo/majormatch-demo.mp4) · [Ảnh khảo sát](docs/demo/survey.png) · [Ảnh báo cáo mẫu](docs/demo/sample-report.png)
 
 ## Dùng thử
 
