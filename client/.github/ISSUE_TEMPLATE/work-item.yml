@@ -1,0 +1,31 @@
+name: Công việc MajorMatch Client
+description: Ghi phạm vi, kết quả cần đạt và minh chứng kiểm tra
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Phần phụ trách
+      options:
+        - Ingestion
+        - Analytics
+        - Advisor/Core
+        - Bàn giao chung
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Mục tiêu và tiêu chí chấp nhận
+      description: Ghi tình huống cụ thể, kết quả mong đợi và CLO liên quan.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Tài liệu, issue hoặc PR liên quan
+      description: Nếu ghi lại công việc cũ, dẫn PR hoặc commit và mô tả đây là bản tổng hợp.
+  - type: textarea
+    id: handoff
+    attributes:
+      label: Bàn giao phiên
+      description: Nhánh và SHA, việc đã làm, kiểm tra đã chạy, kết quả, bước kế tiếp.
