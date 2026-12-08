@@ -113,15 +113,6 @@ export default function ResultPage() {
             {currentScore !== undefined && <span className="rounded-lg bg-indigo-50 px-3 py-2 text-sm font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{currentScore}% điểm khớp</span>}
           </div>
           <RadarComparison data={currentMajor.radar_data || []} majorName={currentMajor.major_name} />
-          {Boolean(currentMajor.radar_data?.length) && (
-            <div className="overflow-x-auto">
-              <table className="mt-2 w-full min-w-[340px] border-collapse text-left text-sm text-slate-700 dark:text-slate-200">
-                <caption className="mb-2 text-left font-semibold text-slate-900 dark:text-white">Số liệu của biểu đồ (thang 0–10)</caption>
-                <thead><tr className="border-b border-slate-200 dark:border-slate-700"><th scope="col" className="py-2 pr-3">Năng lực</th><th scope="col" className="px-3 py-2 text-right">Hiện tại</th><th scope="col" className="py-2 pl-3 text-right">Tham chiếu</th></tr></thead>
-                <tbody>{currentMajor.radar_data?.map((axis) => <tr key={axis.axis_name} className="border-b border-slate-100 dark:border-slate-800"><th scope="row" className="py-2 pr-3 font-medium">{axis.axis_name}</th><td className="px-3 py-2 text-right">{axis.user_score}</td><td className="py-2 pl-3 text-right">{axis.benchmark_score}</td></tr>)}</tbody>
-              </table>
-            </div>
-          )}
         </section>
       </div>
 
