@@ -2,9 +2,11 @@
 
 MajorMatch giúp sinh viên so sánh các hướng chuyên ngành và tìm ra kỹ năng nên học tiếp. Bạn có thể xem báo cáo mẫu ngay hoặc đăng nhập để bắt đầu với hồ sơ của mình.
 
-[![Trang chủ MajorMatch và hai cách bắt đầu](docs/demo/home.png)](docs/demo/majormatch-demo.mp4)
+https://github.com/user-attachments/assets/0b5d79a0-fc28-488a-9731-8157be64a8d1
 
-[**Xem video hướng dẫn (51 giây, có lời đọc và phụ đề tiếng Việt)**](docs/demo/majormatch-demo.mp4) · [Ảnh khảo sát](docs/demo/survey.png) · [Ảnh báo cáo mẫu](docs/demo/sample-report.png)
+Video 51 giây, có lời đọc và phụ đề tiếng Việt. Bật tiếng trong trình phát để nghe.
+
+[**Mở video nếu trình phát không hiện**](https://github.com/user-attachments/assets/0b5d79a0-fc28-488a-9731-8157be64a8d1) · [Ảnh trang chủ](docs/demo/home.png) · [Ảnh khảo sát](docs/demo/survey.png) · [Ảnh báo cáo mẫu](docs/demo/sample-report.png)
 
 ## Dùng thử
 
