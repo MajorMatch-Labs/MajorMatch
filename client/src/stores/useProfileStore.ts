@@ -385,7 +385,9 @@ export const useProfileStore = create<ProfileState>()(
           if (profileData && studentId) {
             profileData.student_id = studentId;
             // Lưu vĩnh viễn hồ sơ vào SQLite trên Backend
-            await ApiService.saveProfile(studentId, profileData);
+            if (!(await ApiService.saveProfile(studentId, profileData))) {
+              throw new Error("Chưa lưu được hồ sơ đã đọc. Vui lòng tải lại tệp để thử lại.");
+            }
           }
 
           set({

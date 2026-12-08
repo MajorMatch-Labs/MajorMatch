@@ -45,7 +45,7 @@ const BaseRadarComparison: React.FC<RadarComparisonProps> = ({ data, majorName }
           Có {invalidAxisCount} trục chưa đủ số liệu hợp lệ. Biểu đồ chỉ hiển thị các trục có dữ liệu.
         </p>
       )}
-      <div className="h-[360px] w-full" aria-hidden="true">
+      <div className="h-[260px] w-full sm:h-[360px]" aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
         <RadarChart cx="50%" cy="50%" outerRadius="75%" data={transformedData}>
           <PolarGrid
@@ -107,7 +107,7 @@ const BaseRadarComparison: React.FC<RadarComparisonProps> = ({ data, majorName }
       </ResponsiveContainer>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
+        <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 [&_td]:px-1 [&_th]:px-1 sm:[&_td]:px-2 sm:[&_th]:px-2">
           <caption className="pb-2 text-left font-medium">So sánh năng lực — {majorName} (thang 10)</caption>
           <thead><tr>
             <th scope="col" className="p-2">Trục năng lực</th>

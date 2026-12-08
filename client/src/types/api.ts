@@ -205,6 +205,7 @@ export interface GatewayNodeStatus {
 }
 
 export interface PrivateComputeNodeStatus {
+  status?: string;
   device: string;
   gpu_status: string;
   vram_used_mb: number;
