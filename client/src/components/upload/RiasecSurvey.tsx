@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useEffect, useState } from "react";
+import React, { useMemo, useEffect, useRef, useState } from "react";
 import { AVAILABLE_CAREER_TAGS } from "@/types/survey";
 import { useProfileStore } from "@/stores/useProfileStore";
 import { Sparkles, Compass, Check, BrainCircuit, Cloud, Loader2, Save } from "lucide-react";
@@ -18,6 +18,10 @@ import { useAuthStore } from "@/stores/useAuthStore";
 
 const EMPTY_ANSWERS: Record<number, number> = {};
 
+function isSurveyComplete(answers: Record<number, number>) {
+  return RIASEC_QUESTIONS_DATASET.every(({ id }) => Number.isInteger(answers[id]) && answers[id] >= 1 && answers[id] <= 5);
+}
+
 export const RiasecSurvey: React.FC = () => {
   const {
     profile,
@@ -27,7 +31,7 @@ export const RiasecSurvey: React.FC = () => {
     setRiasecAnswers,
     toggleCareerTag,
   } = useProfileStore();
-  const { user, isAuthenticated, openAuthModal } = useAuthStore();
+  const { user, token, isAuthenticated, openAuthModal } = useAuthStore();
 
   const studentId = isAuthenticated ? (user?.studentId || profile?.student_id) : null;
 
@@ -37,25 +41,35 @@ export const RiasecSurvey: React.FC = () => {
   const surveyComplete = answeredCount === RIASEC_QUESTIONS_DATASET.length;
   const [syncStatus, setSyncStatus] = useState<"idle" | "loading" | "saved" | "saving">("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const saveRevision = useRef(0);
+  const saveQueue = useRef(Promise.resolve());
 
   // Nạp câu trả lời cũ từ Cloud CSDL khi mở trang (chỉ khi đã đăng nhập)
   useEffect(() => {
+    setSaveError(null);
     if (!isAuthenticated || !studentId) {
       setSyncStatus("idle");
       return;
     }
     let isMounted = true;
+    const revision = saveRevision.current;
+    const initialAnswers = useProfileStore.getState().riasecAnswers;
     const loadPreviousSurvey = async () => {
       setSyncStatus("loading");
       try {
         const saved = await ApiService.getRiasecSurvey(studentId);
-        if (saved && saved.answers && Object.keys(saved.answers).length > 0 && isMounted) {
+        if (!isMounted || saveRevision.current !== revision || useAuthStore.getState().token !== token) return;
+        if (useProfileStore.getState().riasecAnswers !== initialAnswers) {
+          setSyncStatus("idle");
+          return;
+        }
+        if (saved?.answers && Object.keys(saved.answers).length > 0) {
           const parsed: Record<number, number> = {};
           Object.entries(saved.answers).forEach(([k, v]) => {
             parsed[Number(k)] = Number(v);
           });
           useProfileStore.setState({ riasecAnswers: parsed });
-          if (Object.keys(parsed).length === RIASEC_QUESTIONS_DATASET.length) {
+          if (isSurveyComplete(parsed)) {
             Object.entries(calculateHollandScores(parsed)).forEach(([grp, sc]) => setRiasecScore(grp, sc));
           }
           setSyncStatus("saved");
@@ -63,37 +77,47 @@ export const RiasecSurvey: React.FC = () => {
           setSyncStatus("idle");
         }
       } catch {
-        if (isMounted) setSyncStatus("idle");
+        if (isMounted && saveRevision.current === revision) setSyncStatus("idle");
       }
     };
     loadPreviousSurvey();
-    return () => { isMounted = false; };
-  }, [studentId, isAuthenticated, setRiasecScore]);
+    return () => { isMounted = false; saveRevision.current++; };
+  }, [studentId, token, isAuthenticated, setRiasecScore]);
+
+  const saveSurvey = (answers: Record<number, number>) => {
+    if (!isAuthenticated || !studentId) return;
+    const revision = ++saveRevision.current;
+    const isCurrent = () => saveRevision.current === revision && useAuthStore.getState().token === token;
+    setSaveError(null);
+    setSyncStatus("saving");
+    // Serialize requests so an older answer can never win a race on the server.
+    saveQueue.current = saveQueue.current.then(async () => {
+      if (!isCurrent()) return;
+      const scores = calculateHollandScores(answers);
+      const { code } = getDominantHollandCode(scores);
+      const saved = await ApiService.saveRiasecSurvey(studentId, answers, { ...scores }, code).catch(() => false);
+      if (!isCurrent()) return;
+      setSyncStatus(saved ? "saved" : "idle");
+      if (!saved) setSaveError("Chưa lưu được khảo sát. Vui lòng thử lại.");
+    });
+  };
 
   const handleScoreChange = (qId: number, val: number) => {
     const nextAnswers = { ...questionAnswers, [qId]: val };
     setRiasecAnswers(nextAnswers);
     setSaveError(null);
-    if (Object.keys(nextAnswers).length !== RIASEC_QUESTIONS_DATASET.length) {
+    if (!isSurveyComplete(nextAnswers)) {
+      saveRevision.current++;
       setSyncStatus("idle");
       return;
     }
     const rawScores = calculateHollandScores(nextAnswers);
     Object.entries(rawScores).forEach(([group, score]) => setRiasecScore(group, score));
 
-    // Chỉ tự động lưu ngầm vào Cloud nếu đã đăng nhập tài khoản
-    if (isAuthenticated && studentId) {
-      setSyncStatus("saving");
-      const dominant = getDominantHollandCode(rawScores);
-      ApiService.saveRiasecSurvey(studentId, nextAnswers, { ...rawScores }, dominant.code)
-        .then(() => setSyncStatus("saved"))
-        .catch(() => { setSyncStatus("idle"); setSaveError("Chưa lưu được khảo sát. Vui lòng thử lại."); });
-    } else {
-      setSyncStatus("idle");
-    }
+    saveSurvey(nextAnswers);
   };
 
-  const handleManualSave = async () => {
+  const handleManualSave = () => {
     if (!surveyComplete) {
       setSaveError("Vui lòng trả lời đủ 10 câu hỏi trước khi lưu.");
       return;
@@ -102,17 +126,7 @@ export const RiasecSurvey: React.FC = () => {
       openAuthModal("login");
       return;
     }
-    setSyncStatus("saving");
-    const rawScores = calculateHollandScores(questionAnswers);
-    const dominant = getDominantHollandCode(rawScores);
-    try {
-      await ApiService.saveRiasecSurvey(studentId, questionAnswers, { ...rawScores }, dominant.code);
-      setSyncStatus("saved");
-      setSaveError(null);
-    } catch {
-      setSyncStatus("idle");
-      setSaveError("Chưa lưu được khảo sát. Vui lòng thử lại.");
-    }
+    saveSurvey(questionAnswers);
   };
 
   // Tinh toan ma Holland noi troi tu diem so hien tai voi Fallback an toan tuyet doi
