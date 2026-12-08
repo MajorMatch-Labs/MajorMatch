@@ -1,5 +1,7 @@
 # Evidence by module
 
+CS2028 defense: [course rubric, issue ownership and session handoff](../../tasks/CS2028_DEFENSE.md) · [recorded browser demo](../demo/README.md).
+
 Chapter 9: [delivery record](../advisor/chapter-9-delivery.md), [Ingestion](ingestion/w9-prompt-log.md), [Analytics](analytics/w9-prompt-log.md), [Advisor/Core](advisor/w9-prompt-log.md). Outputs include technical specifications, measured Lighthouse results and a validated editable slide deck; owner review remains a separate human action.
 Paths now use ingestion, analytics and advisor. The historical owners remain Văn Hoàng, Ánh Vy and Long Nhật; history and original attribution are preserved by Git.
 Migration maps: van-hoang → ingestion; anh-vy → analytics; long-nhat → advisor, for both tasks and evidence folders. Historical log path mentions were updated for navigation, not represented as newly executed original prompts.
