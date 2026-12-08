@@ -109,14 +109,8 @@ export const StreamingChatBox: React.FC = () => {
       ApiService.checkHealth()
         .then((h) => {
           if (isCurrent()) {
-            const pNode = h?.private_compute_node as any;
-            const online =
-              pNode &&
-              (pNode.ollama_status === "online" ||
-                pNode.status === "online" ||
-                Boolean(pNode.gpu_status) ||
-                pNode.status !== "offline");
-            setIsHpcOnline(!!online);
+            const node = h?.private_compute_node;
+            setIsHpcOnline(node?.status !== "offline" && node?.ollama_status === "online");
           }
         })
         .catch(() => {
@@ -428,7 +422,7 @@ export const StreamingChatBox: React.FC = () => {
                 MajorMatch AI
               </span>
               <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                Qwen 2.5 7B
+                {isHpcOnline ? "Qwen 2.5 7B" : "Cố vấn học tập"}
               </span>
             </div>
           </div>
@@ -436,14 +430,15 @@ export const StreamingChatBox: React.FC = () => {
           <div className="flex items-center gap-2">
             {/* HPC Status Badge */}
             <div
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium border ${
+              aria-live="polite"
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium border ${
                 isHpcOnline
                   ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
                   : "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300"
               }`}
             >
               <Cpu className="w-3 h-3" />
-              <span>{isHpcOnline ? "HPC GPU Ready" : "Cloud DB Mode"}</span>
+              <span>{isHpcOnline === null ? "Đang kiểm tra AI" : isHpcOnline ? "AI đang sẵn sàng" : "AI chưa sẵn sàng"}</span>
             </div>
 
             {streamStatus === "streaming" && (

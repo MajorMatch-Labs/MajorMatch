@@ -19,6 +19,8 @@ Long Nhật có PR đã merge về [kiến trúc client và API](https://github.
 | [#27 · Đọc báo cáo trên điện thoại](https://github.com/MajorMatch-Labs/majormatch-client/issues/27) | Ánh Vy | Kiểm tra radar/bảng, 375 px, bàn phím và nhãn báo cáo mẫu |
 | [#28 · Lộ trình và cố vấn](https://github.com/MajorMatch-Labs/majormatch-client/issues/28) | Long Nhật | Diễn tập backend test và trạng thái model tạm ngừng |
 
+Nhật ký thực hiện đợt bảo vệ nằm ở [Ingestion](../docs/ai-evidence/ingestion/defense-recovery.md), [Analytics](../docs/ai-evidence/analytics/defense-mobile.md) và [Advisor](../docs/ai-evidence/advisor/defense-rehearsal.md). Lịch sử các PR đã merge được dẫn từ [bản ghi tổng hợp](https://github.com/MajorMatch-Labs/majormatch-client/issues?q=is%3Aissue+label%3Aretrospective).
+
 ## Làm việc theo issue
 
 1. Tìm issue trước khi tạo mới. Ghi mục tiêu, phạm vi, người phụ trách, CLO và tiêu chí chấp nhận. Nếu tổng hợp việc cũ, ghi ngày tổng hợp và liên kết PR/commit đã có.
