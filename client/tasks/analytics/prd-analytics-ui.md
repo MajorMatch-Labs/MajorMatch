@@ -70,7 +70,7 @@ Luồng hiện có: `/upload` → `ApiService.analyzeSkillGap` → `setAnalysisR
 | C07 | E10 cộng ±0.3 mọi trục và ±0.6 Match; E04 §4.4 yêu cầu baseline bất biến, mapping task-axis có version, không cộng Match tùy ý | Clamp có thể mất đảo ngược; snapshot không riêng từng ngành. Vy phối hợp Long Nhật |
 | C08 | E14 cấm inline styles, yêu cầu keyboard và bảng thay thế; E07/E08 còn style object và thiếu hỗ trợ đó | Khoảng cách triển khai, không sửa code trong Task 1 |
 | C09 | E03/E05 mục tiêu p95 <50ms; E13 QA-05 ghi <16ms; ví dụ test chỉ kiểm tra số tăng | Tech Lead chọn tiêu chí hiệu năng; chưa có phép đo để xác nhận cả hai |
-| C10 | E06 GPA mẫu; E11 roadmap fallback chỉ đổi tên ngành trên fixture AI, E12 yêu cầu major ID/courses/current semester | Roadmap có thể không đúng ngành. Handoff live bị chặn khi thiếu context hợp lệ |
+| C10 | E06 GPA mẫu; E11 roadmap fallback chỉ đổi tên ngành trên fixture AI, E12 yêu cầu major ID/courses | Roadmap dùng các giai đoạn năng lực, không phụ thuộc học kỳ; hành vi khi thiếu context môn học vẫn cần được chốt |
 | C11 | Backend `compute_radar_axes` đặt sàn hiển thị 1.5 và fallback mean 3.5; E05 cấm biến thiếu evidence thành điểm đo | Domain owner quyết định xử lý thiếu dữ liệu; không diễn giải sàn là năng lực thật |
 
 ## 2. Introduction / overview
@@ -247,7 +247,7 @@ Match Score, radar năng lực, RIASEC và readiness là các khái niệm riên
 | Back từ roadmap | Trong cùng session giữ selected major và baseline; preview mô phỏng có nhãn riêng. Nếu session mất dùng no-session state |
 | Hồ sơ/survey thay đổi | Mark stale và yêu cầu phân tích lại trước handoff; không trộn profile mới với analysis cũ |
 | Path/tag thay đổi | Cùng quy tắc invalidation với hồ sơ/survey; giữ input mới, chặn handoff cũ và vô hiệu response đang chạy; phối hợp Hoàng và Nhật theo XUI-AC-01 |
-| Interest-only thiếu context roadmap | Giữ phần phân tích hợp lệ đọc được; giải thích thiếu học kỳ/môn đã học, không gán semester hoặc GPA mẫu. Cách thu context hoặc roadmap thay thế chờ D06 / XD-01 |
+| Interest-only thiếu context roadmap | Giữ phần phân tích hợp lệ đọc được; giải thích thiếu môn đã học nếu cần, không hỏi/gán học kỳ hoặc GPA mẫu. Roadmap là các giai đoạn năng lực; xử lý context môn học còn chờ D06 / XD-01 |
 | Empty skill group | Count 0 và giải thích “Không có kỹ năng trong nhóm này theo dữ liệu hiện có”; không tự thêm skill |
 
 ## 12. Design considerations
@@ -318,7 +318,7 @@ Phương pháp đề xuất: cho sinh viên chọn một hướng và giải th�
 | D03 | Taxonomy/axis IDs, đúng sáu trục và 0–10; benchmark nguồn/phiên bản; thiếu evidence và sàn điểm; per-major contract C02–04/C11 | Vy + Tech Lead + domain/backend owner | Có |
 | D04 | Ngưỡng/evidence skill, project verified, nhiều course cùng skill, xử lý below-threshold/no-evidence; không tự thêm Missing | Vy + domain/backend owner + Tech Lead | Có |
 | D05 | Snapshot theo ngành, preview simulation và task-axis mapping; Match gốc không tự tăng | Vy + Long Nhật | Có |
-| D06 | Context học phần: major ID, current semester/courses; hành vi unavailable/interest-only và demo; không GPA mẫu | Vy + Long Nhật + backend owner | Có |
+| D06 | Context học phần: major ID/courses; hành vi unavailable/interest-only và demo; roadmap theo giai đoạn, không yêu cầu học kỳ; không GPA mẫu | Vy + Long Nhật + backend owner | Có |
 | D07 | Target/baseline đo hiểu dữ liệu và hoàn thành tác vụ; mẫu pilot và event được phép | Vy + Tech Lead | Có |
 | D08 | Tiêu chí performance <50ms p95 hay QA-05 <16ms; timeout nghiệp vụ 15s hay giá trị hiện tại | Tech Lead + backend owner | Có |
 

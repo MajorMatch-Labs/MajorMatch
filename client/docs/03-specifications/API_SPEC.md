@@ -195,7 +195,7 @@ DANH MỤC CÁC ĐIỂM CUỐI (API ENDPOINTS SUMMARY)
 
 ### 2.3. Endpoint 3: Sinh Lộ trình Học tập Cá nhân hóa (`POST /api/v1/roadmap/generate`)
 
-* **Mục đích:** Dùng RAG truy xuất khung môn học tại ChromaDB và gọi mô hình Qwen 2.5 7B sinh cấu trúc cây Milestone theo từng học kỳ.
+* **Mục đích:** Dùng RAG truy xuất khung môn học tại ChromaDB và gọi mô hình Qwen 2.5 7B sinh lộ trình theo ba giai đoạn phát triển năng lực.
 * **Content-Type:** `application/json`
 
 #### JSON Schema cho Yêu cầu Đầu vào (Request Body):
@@ -204,7 +204,7 @@ DANH MỤC CÁC ĐIỂM CUỐI (API ENDPOINTS SUMMARY)
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "RoadmapGenerationRequest",
   "type": "object",
-  "required": ["target_major_id", "missing_skills", "completed_course_codes", "current_semester"],
+  "required": ["target_major_id", "missing_skills", "completed_course_codes"],
   "properties": {
     "target_major_id": { "type": "string", "example": "CS_DATA_AI" },
     "missing_skills": {
@@ -216,8 +216,7 @@ DANH MỤC CÁC ĐIỂM CUỐI (API ENDPOINTS SUMMARY)
       "type": "array",
       "items": { "type": "string" },
       "example": ["CS101", "CS102", "MTH100"]
-    },
-    "current_semester": { "type": "integer", "minimum": 1, "maximum": 10, "example": 4 }
+    }
   }
 }
 ```

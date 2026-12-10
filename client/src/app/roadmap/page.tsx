@@ -51,9 +51,14 @@ export default function RoadmapPage() {
     analysisResult?.top_recommendations ||
     (selectedMajor ? [selectedMajor] : []);
 
-  // Xác định chuyên ngành đang chọn
+  // Khôi phục item theo tag trước để các hướng cùng major_id vẫn là hai lựa chọn UI riêng.
+  const selectedRecommendation = selectedMajor
+    ? availableMajors.find((major) => major.career_tag_id && selectedMajor.career_tag_id
+      ? major.career_tag_id === selectedMajor.career_tag_id
+      : major.major_id === selectedMajor.major_id)
+    : null;
   const activeMajor =
-    selectedMajor ||
+    selectedRecommendation ||
     availableMajors[0] || {
       major_id: "DEVOPS_CLOUD",
       major_name: "Kỹ thuật Đám mây & Vận hành Hệ thống (DevOps/Cloud)",
@@ -64,6 +69,7 @@ export default function RoadmapPage() {
     };
 
   const activeMajorId = activeMajor.major_id;
+  const hasSharedProgram = new Set(availableMajors.map((major) => major.major_id)).size < availableMajors.length;
 
   // Tìm lộ trình tương ứng với chuyên ngành đang chọn
   const activeRoadmap =
@@ -157,16 +163,22 @@ export default function RoadmapPage() {
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
             <span className="font-semibold uppercase tracking-wider text-[11px]">
-              Chuyên ngành mục tiêu ({availableMajors.length} ngành được gợi ý):
+              Hướng mục tiêu ({availableMajors.length} lĩnh vực được gợi ý):
             </span>
             <span className="text-[11px] text-slate-500">
               Nhấp vào ngành để chuyển đổi cây lộ trình tương ứng
             </span>
           </div>
+          {hasSharedProgram && <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">Các lĩnh vực cùng chương trình tham chiếu dùng chung benchmark và lộ trình theo chuyên ngành.</p>}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {availableMajors.map((major) => {
-              const isSelected = major.major_id === activeMajorId;
+              const recommendationId = major.career_tag_id
+                ? `${major.career_tag_id}:${major.major_id}`
+                : major.major_id;
+              const isSelected = major.career_tag_id && activeMajor.career_tag_id
+                ? major.career_tag_id === activeMajor.career_tag_id
+                : major.major_id === activeMajorId;
               const isGenerated = !!(
                 roadmapsByMajor?.[major.major_id]?.semesters?.length ||
                 (roadmap?.target_major_id === major.major_id && roadmap?.semesters?.length)
@@ -174,7 +186,7 @@ export default function RoadmapPage() {
 
               return (
                 <button
-                  key={major.major_id}
+                  key={recommendationId}
                   type="button"
                   onClick={() => setSelectedMajor(major)}
                   className={`p-3 rounded-xl text-left border transition-all duration-200 flex flex-col justify-between gap-2 ${
@@ -184,8 +196,11 @@ export default function RoadmapPage() {
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-bold line-clamp-1">
-                      {major.major_name}
+                    <span className="min-w-0">
+                      <span className="block text-xs font-bold line-clamp-1">
+                        {major.career_tag_label || major.major_name}
+                      </span>
+                      {major.career_tag_label && <span className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">Chương trình tham chiếu: {major.major_name}</span>}
                     </span>
                     <span className="text-xs font-mono font-extrabold text-indigo-600 dark:text-indigo-400 flex-shrink-0">
                       {major.match_percentage}%

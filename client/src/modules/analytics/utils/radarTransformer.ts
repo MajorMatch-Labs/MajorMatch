@@ -6,21 +6,21 @@
 
 import { RadarAxisItem, SkillBreakdown } from "@/types/api";
 
-/** Missing/non-finite evidence must never become a synthetic zero score. */
+/** Keep axes with a valid industry benchmark even when learner evidence is unavailable. */
 function validAxes(rawAxes: RadarAxisItem[] | null | undefined): RadarAxisItem[] {
   if (!Array.isArray(rawAxes)) return [];
   return rawAxes.filter((axis) => axis != null
-    && Number.isFinite(axis.user_score)
     && Number.isFinite(axis.benchmark_score));
 }
 
 export interface RechartsRadarPoint {
   axis: string;
-  "Năng lực sinh viên hiện tại": number;
+  "Năng lực sinh viên hiện tại": number | null;
   "Chuẩn ngành yêu cầu": number;
   fullMark: number;
-  delta: number;
-  status: "surplus" | "match" | "gap";
+  delta: number | null;
+  status: "surplus" | "match" | "gap" | "unknown";
+  userScoreSource?: string;
 }
 
 export interface SkillGapMetrics {
@@ -47,13 +47,18 @@ export class RadarTransformer {
   static transform(rawAxes: RadarAxisItem[] = []): RechartsRadarPoint[] {
     return validAxes(rawAxes).map((item) => {
       const axisTitle = item.axis_name || item.axis || "Trục năng lực";
-      const user = Number(item.user_score.toFixed(1));
+      const user = typeof item.user_score === "number" && Number.isFinite(item.user_score)
+        ? Number(item.user_score.toFixed(1))
+        : null;
       const benchmark = Number(item.benchmark_score.toFixed(1));
-      const delta = Number((user - benchmark).toFixed(1));
+      const delta = user === null ? null : Number((user - benchmark).toFixed(1));
 
-      let status: "surplus" | "match" | "gap" = "match";
-      if (delta > 0.5) status = "surplus";
-      else if (delta < -0.5) status = "gap";
+      let status: "surplus" | "match" | "gap" | "unknown" = "unknown";
+      if (delta !== null) {
+        status = "match";
+        if (delta > 0.5) status = "surplus";
+        else if (delta < -0.5) status = "gap";
+      }
 
       return {
         axis: axisTitle,
@@ -61,7 +66,11 @@ export class RadarTransformer {
         "Chuẩn ngành yêu cầu": benchmark,
         fullMark: 10,
         delta,
-        status
+        status,
+        userScoreSource: item.user_score_source || (
+          item.user_score == null ? "NO_PROFILE_EVIDENCE" :
+            Number.isFinite(item.user_score) ? "PROFILE_EVIDENCE" : "INVALID_PROFILE_SCORE"
+        ),
       };
     });
   }
@@ -70,7 +79,10 @@ export class RadarTransformer {
    * Tính toán chỉ số tổng hợp về mức độ sẵn sàng nghề nghiệp từ các trục Radar
    */
   static summarizeReadiness(rawAxes: RadarAxisItem[] = []): RadarReadinessSummary {
-    const axes = validAxes(rawAxes);
+    const axes = validAxes(rawAxes).filter(
+      (axis): axis is RadarAxisItem & { user_score: number } =>
+        typeof axis.user_score === "number" && Number.isFinite(axis.user_score),
+    );
     if (axes.length === 0) {
       return {
         averageUserScore: 0,

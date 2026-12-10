@@ -3,7 +3,7 @@ import { RadarTransformer } from '@/modules/analytics/utils/radarTransformer';
 import { RadarAxisItem } from '@/types/api';
 
 describe('Radar evidence boundary', () => {
-  it('omits invalid evidence from both chart and aggregate instead of inventing zeros', () => {
+  it('keeps benchmark axes when learner evidence is unknown and excludes them from aggregates', () => {
     const axes = [
       { axis_name: 'Valid', user_score: 4, benchmark_score: 8 },
       { axis_name: 'Missing', user_score: null, benchmark_score: 8 },
@@ -12,7 +12,7 @@ describe('Radar evidence boundary', () => {
       { axis_name: 'String', user_score: '8', benchmark_score: 8 },
       null,
     ] as unknown as RadarAxisItem[];
-    expect(RadarTransformer.transform(axes).map((axis) => axis.axis)).toEqual(['Valid']);
+    expect(RadarTransformer.transform(axes).map((axis) => axis.axis)).toEqual(['Valid', 'Missing', 'NaN', 'String']);
     expect(RadarTransformer.summarizeReadiness(axes)).toMatchObject({
       averageUserScore: 4, averageBenchmarkScore: 8, fitPercentage: 50,
     });

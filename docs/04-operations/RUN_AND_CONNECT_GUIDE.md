@@ -4,6 +4,8 @@
 > **Cập nhật gần nhất**: 15/10/2026  
 > **Tài liệu áp dụng cho**: Máy trạm Windows (Legion HPC), Joy 3 (Edge Node), AWS EC2 (Cloud Node)
 
+> **Joy 3 sau reset (02/12/2026):** xem [cấu hình Ubuntu proot hiện tại](../../gateway-infra/docs/JOY3_SETUP.md). IP Tailscale mới là `100.65.190.110`, SSH Termux dùng key với alias `ssh joy3` trên HPC; thông tin IP/user/password Joy 3 trong bảng cũ bên dưới đã lỗi thời.
+
 ---
 
 ## 1. BẢNG TỔNG HỢP THÔNG SỐ VẬN HÀNH

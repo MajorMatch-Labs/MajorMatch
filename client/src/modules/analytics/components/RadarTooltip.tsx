@@ -25,7 +25,7 @@ export const RadarTooltip: React.FC<RadarCustomTooltipProps> = ({ active, payloa
     <div className="p-3 rounded-xl bg-slate-900/95 border border-slate-700/80 shadow-2xl backdrop-blur-md text-xs space-y-2 min-w-[200px] z-50">
       <div className="font-semibold text-slate-100 border-b border-slate-800 pb-1.5 flex items-center justify-between">
         <span>{pointData.axis}</span>
-        <span
+        {pointData.status !== 'unknown' && <span
           className="text-[10px] font-mono px-1.5 py-0.5 rounded border font-normal"
           style={{
             color: statusMeta.TEXT,
@@ -34,7 +34,7 @@ export const RadarTooltip: React.FC<RadarCustomTooltipProps> = ({ active, payloa
           }}
         >
           {statusMeta.LABEL}
-        </span>
+        </span>}
       </div>
 
       <div className="space-y-1">
@@ -44,10 +44,10 @@ export const RadarTooltip: React.FC<RadarCustomTooltipProps> = ({ active, payloa
               className="w-2 h-2 rounded-full inline-block"
               style={{ backgroundColor: RADAR_THEME_TOKENS.USER_SERIES.STROKE_COLOR }}
             />
-            <span>Sinh viên hiện tại:</span>
+            <span>Minh chứng hồ sơ:</span>
           </div>
           <strong className="font-mono text-indigo-300">
-            {pointData['Năng lực sinh viên hiện tại']} / 10
+            {pointData['Năng lực sinh viên hiện tại'] === null ? 'Chưa có' : `${pointData['Năng lực sinh viên hiện tại']} / 10`}
           </strong>
         </div>
 
@@ -70,7 +70,7 @@ export const RadarTooltip: React.FC<RadarCustomTooltipProps> = ({ active, payloa
             className="font-mono font-bold"
             style={{ color: statusMeta.TEXT }}
           >
-            {pointData.delta > 0 ? `+${pointData.delta}` : pointData.delta}
+            {pointData.delta === null ? '—' : pointData.delta > 0 ? `+${pointData.delta}` : pointData.delta}
           </span>
         </div>
       </div>

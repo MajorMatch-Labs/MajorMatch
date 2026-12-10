@@ -110,11 +110,11 @@ export const MilestoneTree: React.FC<MilestoneTreeProps> = ({ semesters, targetM
 
               {/* Content Groups */}
               <div className="space-y-3">
-                {/* Môn học cốt lõi */}
+                {/* Kỹ năng cốt lõi đề xuất */}
                 {(sem.recommended_courses || []).length > 0 && (
                   <div className="space-y-2">
                     <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
-                      Môn học đề xuất bồi đắp kiến thức & năng lực:
+                      Kỹ năng đề xuất bồi đắp kiến thức & năng lực:
                     </span>
                     {(sem.recommended_courses || []).map((course) => (
                       <InteractiveTask
@@ -123,7 +123,6 @@ export const MilestoneTree: React.FC<MilestoneTreeProps> = ({ semesters, targetM
                         type="course"
                         title={course.course_name}
                         subtitle={course.course_code}
-                        credits={course.credits}
                         skills={course.target_skills}
                         rationale={course.rationale}
                       />

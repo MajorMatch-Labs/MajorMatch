@@ -59,8 +59,8 @@ export default function ProfilePage() {
   // State cho Modal/Form chỉnh sửa GPA & Tín chỉ
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [editFullName, setEditFullName] = useState<string>("");
-  const [editGpa, setEditGpa] = useState<string>("3.25");
-  const [editCredits, setEditCredits] = useState<string>("68");
+  const [editGpa, setEditGpa] = useState<string>("");
+  const [editCredits, setEditCredits] = useState<string>("0");
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string>("");
 
@@ -78,8 +78,8 @@ export default function ProfilePage() {
       // Khởi tạo giá trị cho modal edit
       const p = fullState?.profile || {};
       setEditFullName(p.full_name || user?.name || "Đặng Long Nhật");
-      setEditGpa(String(p.cumulative_gpa ?? p.gpa ?? 3.25));
-      setEditCredits(String(p.total_credits ?? p.completed_credits ?? 68));
+      setEditGpa(p.cumulative_gpa != null ? String(p.cumulative_gpa) : (p.gpa != null ? String(p.gpa) : ""));
+      setEditCredits(String(p.total_credits ?? p.completed_credits ?? 0));
     } catch (err) {
       console.error("Lỗi khi tải dữ liệu hồ sơ cá nhân:", err);
     } finally {
@@ -97,8 +97,8 @@ export default function ProfilePage() {
   const studentName = p.full_name || user?.name || "Đặng Long Nhật";
   const gpa = p.cumulative_gpa !== undefined && p.cumulative_gpa !== null
     ? Number(p.cumulative_gpa).toFixed(2)
-    : (p.gpa !== undefined && p.gpa !== null ? Number(p.gpa).toFixed(2) : "3.25");
-  const credits = p.total_credits ?? p.completed_credits ?? 68;
+    : (p.gpa !== undefined && p.gpa !== null ? Number(p.gpa).toFixed(2) : "--");
+  const credits = p.total_credits ?? p.completed_credits ?? 0;
 
   const majorName =
     userState?.roadmap?.target_major ||

@@ -6,6 +6,7 @@ on:
       - backend-hpc/cloud_gateway.py
       - backend-hpc/requirements-gateway.txt
       - backend-hpc/tests/gateway_smoke.py
+      - backend-hpc/tests/test_gateway_ingestion.py
       - backend-hpc/scripts/deploy_gateway_ec2.sh
       - .github/workflows/deploy-gateway-ec2.yml
   push:
@@ -15,6 +16,7 @@ on:
       - backend-hpc/cloud_gateway.py
       - backend-hpc/requirements-gateway.txt
       - backend-hpc/tests/gateway_smoke.py
+      - backend-hpc/tests/test_gateway_ingestion.py
       - backend-hpc/scripts/deploy_gateway_ec2.sh
       - .github/workflows/deploy-gateway-ec2.yml
   workflow_dispatch:
@@ -40,6 +42,7 @@ jobs:
         run: |
           python -m py_compile backend-hpc/cloud_gateway.py
           python backend-hpc/tests/gateway_smoke.py
+          python -m unittest discover -s backend-hpc/tests -p test_gateway_ingestion.py -v
       - name: Check deployment script syntax
         run: bash -n backend-hpc/scripts/deploy_gateway_ec2.sh
 

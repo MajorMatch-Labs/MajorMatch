@@ -29,11 +29,17 @@ export interface CourseParsedItem {
 export interface ProfileData {
   full_name?: string;
   student_id?: string;
-  cumulative_gpa: number;
-  total_credits: number;
+  cumulative_gpa?: number | null;
+  total_credits?: number;
   courses: CourseParsedItem[];
   detected_skills: string[];
   experience_summary?: string;
+  extraction_method?: "pdf_text" | "ocr" | "mixed";
+  missing_fields?: string[];
+  warnings?: string[];
+  is_valid_profile?: boolean;
+  document_type?: string;
+  summary?: string;
 }
 
 export interface TranscriptParsingResponse {
@@ -93,9 +99,17 @@ export interface XAIExplanation {
 export interface MajorMatchRankItem {
   major_id: string;
   major_name: string;
+  career_tag_id?: string;
+  career_tag_label?: string;
   match_percentage: number;
   rank: number;
   description?: string;
+  recommendation_scope_note?: string;
+  recommendation_source?: string;
+  benchmark_source?: string;
+  required_skills?: string[];
+  /** null means the submitted profile has no academic evidence for comparison. */
+  profile_unmatched_skills?: string[] | null;
   // Aliases tương thích ngược
   match_score?: number;
   radar_data?: RadarAxisItem[];
@@ -105,8 +119,9 @@ export interface MajorMatchRankItem {
 
 export interface RadarAxisItem {
   axis_name: string;
-  user_score: number;
+  user_score: number | null;
   benchmark_score: number;
+  user_score_source?: string;
   // Alias tương thích ngược
   axis?: string;
 }
@@ -121,6 +136,11 @@ export interface CalculateMatchResponse {
   top_matches: MajorMatchRankItem[];
   radar_chart_data: RadarAxisItem[];
   skill_breakdown: SkillBreakdown;
+  selected_career_tags?: string[];
+  recommendation_source?: string;
+  recommendation_model?: string;
+  analysis_basis?: string;
+  academic_evidence_available?: boolean;
   target_career?: string;
   total_analyzed_majors?: number;
   top_recommendations?: MajorMatchRankItem[];
@@ -167,17 +187,19 @@ export type SemesterMilestone = PhaseMilestone;
 
 export interface RoadmapGenerationRequest {
   student_id?: string;
+  curriculum_cohort_year: number;
   target_major_id: string;
   missing_skills?: string[];
   completed_course_codes?: string[];
-  current_semester?: number;
-  cumulative_gpa?: number;
+  cumulative_gpa?: number | null;
   initial_readiness_score?: number;
 }
 
 export interface RoadmapGenerationResponse {
   status: string;
   student_id?: string;
+  curriculum_cohort_year?: number;
+  curriculum_sources?: string[];
   target_major: string;
   target_major_id?: string;
   readiness_score: number;
@@ -194,6 +216,9 @@ export interface RoadmapGenerationResponse {
 
 export interface ChatStreamRequest {
   message: string;
+  student_id?: string;
+  session_id?: string;
+  curriculum_cohort_year?: number;
   student_profile_context?: string;
   major_focus?: string;
 }

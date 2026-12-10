@@ -44,7 +44,7 @@ Quality review baseline: `9b260e2`. Shared findings, provenance vocabulary, inte
 
 1. **CONTRADICTION — route provenance:** Direct access to `/roadmap` writes `MOCK_ROADMAP` into the shared store without a persistent demo label. Evidence: `src/app/roadmap/page.tsx:13-20`.
 2. **CONTRADICTION — fabricated handoff input:** Result-to-roadmap uses GPA `3.42` when no profile exists. Evidence: `src/app/result/page.tsx:36-45`.
-3. **CONTRADICTION — roadmap request/response:** The client sends `target_major`, `missing_skills`, and `cumulative_gpa`, while the backend requires `target_major_id`, `missing_skills`, `completed_course_codes`, and `current_semester`; the client expects `readiness_score`, while backend returns `job_readiness_percentage`. Evidence: `src/services/api.ts: generateRoadmap`; `backend-hpc/schemas.py: RoadmapGenerationRequest/RoadmapGenerationResponse`.
+3. **ROADMAP CONTRACT UPDATE:** The request uses `target_major_id`, `missing_skills`, `completed_course_codes`, and optional GPA/readiness context. Roadmaps are ordered capability phases and do not require a current academic semester. The client adapter accepts `job_readiness_percentage` and `readiness_score`. Evidence: `src/services/api.ts: generateRoadmap`; `backend-hpc/schemas.py: RoadmapGenerationRequest/RoadmapGenerationResponse`.
 4. **MISSING — prerequisite graph:** Client types contain no stable roadmap/task IDs or prerequisite ID lists. A boolean `prerequisites_satisfied` in the backend response is insufficient to unlock, cascade-reset, or validate a DAG. Evidence: `src/types/api.ts`; `backend-hpc/schemas.py: RecommendedCourse`.
 5. **IMPLEMENTATION-DEFINED BUSINESS RULE:** Zustand divides remaining readiness equally by displayed courses/projects, uses `roadmap.readiness_score || 60`, and therefore treats a valid zero as 60. Certificates can be toggled but are excluded from the denominator. Evidence: `src/stores/useProfileStore.ts: toggleCompletedItem`; `MilestoneTree.tsx: certification mapping`.
 6. **CONTRADICTION — irreversible derived state:** Each toggle increments/decrements current radar axes and match score rather than recomputing from an immutable baseline. Saturation can prevent exact reversal. Evidence: `useProfileStore.ts: bonusFactor/newRadarData`.
@@ -139,7 +139,7 @@ An academic advisor may review a student-shared plan, but advisor record managem
 
 **Acceptance Criteria:**
 
-- [ ] A live roadmap requires a stable selected-major ID, validated missing skills, required current-semester context, and a successfully validated response.
+- [ ] A live roadmap requires a stable selected-major ID, validated missing skills, and a successfully validated phase-based response; it does not require the learner's current academic semester.
 - [ ] Missing context shows an empty/blocked state with a return action; it does not write a mock roadmap into the store.
 - [ ] Live and demo plans show persistent, non-color-only provenance including curriculum source/version when available.
 - [ ] A response-schema error does not overwrite the previous valid roadmap.
@@ -433,7 +433,7 @@ AC shorthand below resolves to local `ADV-UI-AC-*` IDs. XUI cases live in [UI PR
 ### Shared handoff and protocol acceptance
 
 - LIVE/DEMO describe session origin; DERIVED/AI-GENERATED describe transformation. Real transport does not verify curriculum facts. Preserve unknown source/version as UNKNOWN and align Analytics REAL/MOCK labels with this vocabulary.
-- In interest-only analysis, missing semester/course context blocks live roadmap generation with actionable explanation; no default semester/GPA is introduced. Acquiring context or offering another roadmap mode awaits XD-01. Keep valid Analytics content readable.
+- Roadmaps are ordered by capability-development phases, not academic semesters. Missing required course context may still block live generation with an actionable explanation; do not invent a semester or GPA. Keep valid Analytics content readable while course-context handling remains under XD-01.
 - Chat attempt identity and evidence/major/roadmap matching are client isolation requirements; they do not assert server deduplication support. Approve event payload, terminal success/error marker and timeout semantics with the backend before live acceptance. Until then `done` in the AC is a required agreed terminal signal, not proof that the deployed endpoint emits a named event.
 - Extend ADV-UI-AC-05/07 with malformed JSON, server error after partial output, terminal error versus success and duplicate terminal signal fixtures. The message must preserve partial content, show the correct terminal state and complete at most once. Fixture format follows the approved contract, not an invented endpoint.
 - Shared browser coverage is 375/768/1280px, keyboard and reduced motion (XUI-AC-06). Persisted history cases in US-06 apply only after question 9 approval; memory-only/error/Stop cases remain required.

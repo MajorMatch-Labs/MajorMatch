@@ -77,12 +77,6 @@ export const InteractiveTask: React.FC<InteractiveTaskProps> = ({
           >
             {title}
           </h5>
-
-          {credits && (
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 ml-auto font-mono">
-              ({credits} tín chỉ)
-            </span>
-          )}
         </div>
 
         {rationale && (

@@ -46,8 +46,8 @@ export default function UploadPage() {
     try {
       await calculateMatchAction();
       router.push("/result");
-    } catch {
-      setAnalysisError("Chưa thể phân tích lúc này. Vui lòng thử lại sau khi kiểm tra kết nối.");
+    } catch (error) {
+      setAnalysisError(error instanceof Error ? error.message : "Chưa thể phân tích lúc này. Vui lòng thử lại sau khi kiểm tra kết nối.");
     }
   };
 

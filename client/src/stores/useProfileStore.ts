@@ -61,7 +61,7 @@ interface ProfileState {
   // Async Actions tích hợp API Client
   uploadTranscriptAction: (file: File) => Promise<void>;
   calculateMatchAction: () => Promise<void>;
-  generateRoadmapAction: (semester?: number) => Promise<void>;
+  generateRoadmapAction: () => Promise<void>;
   loadSavedRoadmapAction: (studentId?: string) => Promise<boolean>;
   loadSavedAssessmentAction: (studentId?: string) => Promise<boolean>;
   loadAndSyncAllDataAction: (studentId?: string) => Promise<boolean>;
@@ -289,6 +289,7 @@ export const useProfileStore = create<ProfileState>()(
 
             // Cập nhật Radar Data đa trục tiệm cận và vượt benchmark khi hoàn thành
             const newRadarData = (updatedSelectedMajor.radar_data || []).map((axis) => {
+              if (axis.user_score == null) return axis;
               const progressFraction = totalItemsCount > 0 ? completedCount / totalItemsCount : 0;
               const baseAxisScore = axis.user_score <= 4 ? 3.5 : axis.user_score;
               const bonus = progressFraction * (axis.benchmark_score - baseAxisScore + 0.5);
@@ -443,8 +444,31 @@ export const useProfileStore = create<ProfileState>()(
             courses: coursesInput,
             detected_skills: state.profile?.detected_skills || []
           };
+          const requestSnapshot = JSON.stringify({
+            studentId,
+            riasecAnswers: state.riasecAnswers,
+            selectedCareerTags: state.selectedCareerTags,
+            courses: coursesInput,
+            detectedSkills: payload.detected_skills,
+          });
 
           const res = await ApiService.calculateMatch(payload);
+          const latestState = get();
+          const latestSnapshot = JSON.stringify({
+            studentId: latestState.profile?.student_id,
+            riasecAnswers: latestState.riasecAnswers,
+            selectedCareerTags: latestState.selectedCareerTags,
+            courses: (latestState.profile?.courses || [])
+              .filter((course) => Number.isFinite(course.grade_point ?? course.point_grade))
+              .map((course) => ({
+                course_code: course.course_code,
+                grade_point: Number(course.grade_point ?? course.point_grade)
+              })),
+            detectedSkills: latestState.profile?.detected_skills || [],
+          });
+          if (latestSnapshot !== requestSnapshot) {
+            throw new Error("Thông tin khảo sát đã thay đổi trong lúc phân tích. Hãy chạy lại để nhận kết quả đúng với lựa chọn hiện tại.");
+          }
           const enrichedMatches = res.top_matches || res.top_recommendations || [];
 
           const enrichedResult: CalculateMatchResponse = {
@@ -475,7 +499,7 @@ export const useProfileStore = create<ProfileState>()(
         }
       },
 
-      generateRoadmapAction: async (semester: number = 4) => {
+      generateRoadmapAction: async () => {
         const currentState = get();
         if (!currentState.profile?.student_id || !currentState.selectedMajor) throw new Error("Vui lòng chọn chuyên ngành từ kết quả của bạn trước.");
         set({ isGeneratingRoadmap: true });
@@ -483,23 +507,25 @@ export const useProfileStore = create<ProfileState>()(
           const state = get();
           const studentId = state.profile!.student_id;
           const targetMajorId = state.selectedMajor!.major_id;
+          const cohortMatch = studentId.match(/^(\d{2})[A-Z]{2,4}\d+$/i);
+          if (!cohortMatch) throw new Error("Không xác định được khóa VKU từ mã sinh viên; vui lòng kiểm tra hồ sơ.");
+          const curriculumCohortYear = 2000 + Number(cohortMatch[1]);
           const missingSkills =
             state.selectedMajor?.skill_gap?.missing_skills ||
             state.analysisResult?.skill_breakdown?.missing_skills ||
             [];
           const completedCodes = (state.profile?.courses || []).map((c) => c.course_code);
           const initialReadiness =
-            state.selectedMajor?.match_percentage ||
-            state.selectedMajor?.match_score ||
-            45.6;
+            state.selectedMajor?.match_percentage ??
+            state.selectedMajor?.match_score;
 
           const res = await ApiService.generateRoadmap({
             student_id: studentId,
+            curriculum_cohort_year: curriculumCohortYear,
             target_major_id: targetMajorId,
             missing_skills: missingSkills,
             completed_course_codes: completedCodes,
-            current_semester: semester,
-            cumulative_gpa: state.profile?.cumulative_gpa || 3.2,
+            cumulative_gpa: state.profile?.cumulative_gpa ?? null,
             initial_readiness_score: initialReadiness
           });
 
@@ -723,6 +749,7 @@ export const useProfileStore = create<ProfileState>()(
               }
 
               const newRadarData = (targetMajor.radar_data || []).map((axis) => {
+                if (axis.user_score == null) return axis;
                 const progressFraction = totalItemsCount > 0 ? completedCount / totalItemsCount : 0;
                 const baseAxisScore = axis.user_score <= 4 ? 3.5 : axis.user_score;
                 const bonus = progressFraction * (axis.benchmark_score - baseAxisScore + 0.5);

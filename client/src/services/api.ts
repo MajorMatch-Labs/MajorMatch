@@ -1,5 +1,5 @@
 /**
- * Dịch vụ giao tiếp API với Backend HPC có tích hợp Mock Data Fallback
+ * Dịch vụ giao tiếp API: lỗi xử lý không được thay bằng dữ liệu mẫu
  * Phụ trách: LONG NHẬT (Tech Lead & Architecture Core)
  */
 
@@ -11,6 +11,7 @@ import {
   RoadmapGenerationResponse,
   HealthCheckResponse
 } from "../types/api";
+import { isRecommendationSnapshotCurrent } from "@/modules/analytics/utils/recommendationSnapshot";
 
 const API_BASE_URL = typeof window !== "undefined" ? "" : (process.env.NEXT_PUBLIC_API_URL || "");
 
@@ -75,19 +76,23 @@ export class ApiService {
     const res = await fetch(`${API_BASE_URL}/api/v1/profile/upload-transcript`, {
       method: "POST",
       body: formData,
-      signal: AbortSignal.timeout(30000)
+      signal: AbortSignal.timeout(120000)
     });
 
     if (!res.ok) {
-      const errorText = await res.text().catch(() => "");
-      throw new Error(`Bóc tách tệp thất bại (HTTP ${res.status}): ${errorText || "Lỗi máy chủ xử lý PDF"}`);
+      const errorBody = await res.json().catch(() => null);
+      const detail = errorBody?.detail;
+      const message = typeof detail === "string" ? detail : detail?.message || detail?.detail;
+      throw new Error(message || `Không đọc được tệp PDF (HTTP ${res.status}). Vui lòng thử lại.`);
     }
 
     const data = await res.json();
-    return {
-      ...data,
-      profile: data.profile_data || data.profile
-    };
+    const profile = data.profile_data || data.profile;
+    if (data.status !== "success" || !profile || profile.is_valid_profile !== true ||
+        !Array.isArray(profile.courses) || !Array.isArray(profile.detected_skills)) {
+      throw new Error("Chưa có dữ liệu trích xuất hợp lệ từ CV. Hãy kiểm tra tệp và tải lại.");
+    }
+    return { ...data, profile_data: profile, profile };
   }
 
   /**
@@ -138,15 +143,20 @@ export class ApiService {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(requestPayload),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(120000)
     });
 
     if (!res.ok) {
-      const errorText = await res.text().catch(() => "");
-      throw new Error(`Tính toán khoảng cách kỹ năng thất bại (HTTP ${res.status}): ${errorText}`);
+      const errorBody = await res.json().catch(() => null);
+      const detail = errorBody?.detail;
+      const message = typeof detail === "string" ? detail : detail?.message;
+      throw new Error(message || `Tính toán bằng AI thất bại (HTTP ${res.status}). Không sử dụng dữ liệu mẫu.`);
     }
 
     const data: CalculateMatchResponse = await res.json();
+    if (!isRecommendationSnapshotCurrent(data, requestPayload.target_career_tags)) {
+      throw new Error("Kết quả AI không khớp chính xác với các lĩnh vực đã chọn. Hãy phân tích lại.");
+    }
     return {
       ...data,
       top_recommendations: data.top_matches

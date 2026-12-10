@@ -36,7 +36,7 @@ describe('Analytics radar component', () => {
 
   it('announces an empty dataset without inventing a table or scores', () => {
     render(<RadarComparison data={[]} majorName="Cloud" />);
-    expect(screen.getByRole('status').textContent).toContain('Chưa có dữ liệu');
+    expect(screen.getByRole('status').textContent).toContain('Chưa có cấu hình trục chuẩn ngành');
     expect(screen.queryByRole('table')).toBeNull();
   });
 
@@ -50,9 +50,12 @@ describe('Analytics radar component', () => {
   it('discloses partial evidence and excludes invalid rows from the table', () => {
     const partial = [...valid, { axis_name: 'Thiếu', user_score: null, benchmark_score: 8 }] as unknown as RadarAxisItem[];
     render(<RadarComparison data={partial} majorName="Cloud" />);
-    expect(screen.getByRole('status').textContent).toContain('1 trục');
-    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
-    expect(screen.queryByRole('rowheader', { name: 'Thiếu' })).toBeNull();
+    expect(screen.getByRole('note').textContent).toContain('Trục chưa có minh chứng');
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getByRole('rowheader', { name: 'Thiếu' })).toBeTruthy();
+    expect(within(within(table).getByRole('row', { name: /Thiếu/ })).getAllByRole('cell').map((cell) => cell.textContent))
+      .toEqual(['Chưa có minh chứng', '8', '—']);
   });
 
   it('replaces the table when switching major, with no stale rows or warning', () => {

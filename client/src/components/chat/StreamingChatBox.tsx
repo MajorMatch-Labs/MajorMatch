@@ -47,11 +47,17 @@ interface ChatSession {
 export const StreamingChatBox: React.FC = () => {
   const { selectedMajor, profile, riasecAnswers, selectedCareerTags } = useProfileStore();
   const { user } = useAuthStore();
-  const studentId = user?.studentId || profile?.student_id || "23IT196";
-  const studentName = user?.name || profile?.full_name || "Đặng Long Nhật";
+  const studentId = user?.studentId || profile?.student_id || "";
+  const studentName = user?.name || profile?.full_name || "bạn";
   const displayName = studentName.trim().split(" ").slice(-1)[0] || "Nhật";
   const avatarLetter = displayName.charAt(0).toUpperCase();
-  const targetMajor = selectedMajor?.major_name || "Kỹ thuật Đám mây & Vận hành Hệ thống";
+  const targetMajor = selectedMajor?.major_name || "chưa chọn";
+  const idCohort = studentId.match(/^(\d{2})[A-Z]{2,4}\d+$/i)?.[1];
+  const accountCohort = user?.cohort?.match(/^K?(\d{2,4})$/i)?.[1];
+  const cohortDigits = idCohort || accountCohort;
+  const curriculumCohortYear = cohortDigits
+    ? (cohortDigits.length === 2 ? 2000 + Number(cohortDigits) : Number(cohortDigits))
+    : undefined;
 
   const [currentSessionId, setCurrentSessionId] = useState<string>("default");
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -215,13 +221,16 @@ export const StreamingChatBox: React.FC = () => {
       endpoint,
       {
         message: query,
-        student_id: studentId,
+        student_id: studentId || undefined,
         session_id: currentSessionId,
-        target_major: targetMajor,
-        gpa: profile?.cumulative_gpa ?? 2.89,
-        context_skills: {
-          mastered: profile?.detected_skills || [],
-          missing: selectedMajor?.skill_gap?.missing_skills || [],
+        curriculum_cohort_year: curriculumCohortYear,
+        major_focus: targetMajor,
+        gpa: profile?.cumulative_gpa ?? undefined,
+        missing_skills: selectedMajor?.skill_gap?.missing_skills || [],
+        context: {
+          target_major: targetMajor,
+          current_gpa: profile?.cumulative_gpa ?? undefined,
+          missing_skills: selectedMajor?.skill_gap?.missing_skills || [],
         },
       },
       {
