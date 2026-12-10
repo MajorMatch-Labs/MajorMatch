@@ -34,6 +34,7 @@ __pycache__/
 env/
 venv/
 .venv/
+.venv-qlora/
 chromadata/
 chroma_local_storage/
 ephemeral_data/
@@ -49,7 +50,12 @@ ephemeral_data/
 CNTT2025*
 backend-hpc/data_sources/vku-curricula/extracted/
 backend-hpc/data_sources/vku-curricula/extracted_drive/
+backend-hpc/data_sources/vku-curricula/review/*.local.csv
+backend-hpc/data_sources/vku-curricula/training/local/
+backend-hpc/artifacts/vku-qlora/
 backend-hpc/data_sources/vku-curricula/tmp/
+backend-hpc/tmp/hf-cache/
+backend-hpc/tmp/qlora-training.log
 backend-hpc/data_sources/vku-curricula/raw_drive/
 backend-hpc/data_sources/vku-curricula/*.doc
 backend-hpc/data_sources/vku-curricula/tools/tessdata/*.traineddata
