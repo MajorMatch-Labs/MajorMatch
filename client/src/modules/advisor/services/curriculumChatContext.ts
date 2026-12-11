@@ -34,7 +34,8 @@ export function detectVkuProgramSlug(message: string): string | undefined {
 export function isVkuProgramClarification(content: string): boolean {
   const normalized = normalize(content);
   return normalized.includes("chuong trinh vku ban muon hoi")
-    || normalized.includes("hay cho minh biet chuong trinh vku");
+    || normalized.includes("hay cho minh biet chuong trinh vku")
+    || normalized.includes("chua nhan dien duoc chuong trinh vku ban vua chon");
 }
 
 export function getPendingCurriculumQuestion(messages: ChatContextMessage[]): string | undefined {
@@ -43,7 +44,17 @@ export function getPendingCurriculumQuestion(messages: ChatContextMessage[]): st
     return undefined;
   }
 
-  for (let index = messages.length - 2; index >= 0; index -= 1) {
+  let initialClarificationIndex = -1;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === "assistant" && normalize(message.content).includes("de tra dung ctdt")) {
+      initialClarificationIndex = index;
+      break;
+    }
+  }
+  if (initialClarificationIndex < 0) return undefined;
+
+  for (let index = initialClarificationIndex - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (message.role === "user" && message.content.trim()) {
       return message.content.trim().slice(0, 1200);

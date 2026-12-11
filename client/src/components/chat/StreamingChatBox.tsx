@@ -211,8 +211,9 @@ export const StreamingChatBox: React.FC = () => {
     const requestedContext = contextKey;
     const requestId = ++activeRequestRef.current;
     const isCurrent = () => activeRequestRef.current === requestId && contextKeyRef.current === requestedContext && controllerRef.current === controller;
-    const clarificationQuestion = getPendingCurriculumQuestion(messages);
-    const programFromReply = clarificationQuestion ? detectVkuProgramSlug(query) : undefined;
+    const pendingCurriculumQuestion = getPendingCurriculumQuestion(messages);
+    const programFromReply = pendingCurriculumQuestion ? detectVkuProgramSlug(query) : undefined;
+    const clarificationQuestion = programFromReply ? pendingCurriculumQuestion : undefined;
     const programFromMessage = detectVkuProgramSlug(query);
     const requestProgramSlug = programFromReply || programFromMessage || curriculumProgramSlug;
     if (programFromReply || programFromMessage) setCurriculumProgramSlug(requestProgramSlug);
@@ -297,8 +298,8 @@ export const StreamingChatBox: React.FC = () => {
   const starterCards = [
     {
       title: "Ôn tập môn tiên quyết",
-      desc: "Cần chuẩn bị kiến thức toán và lập trình gì cho môn Machine Learning (CS402)?",
-      prompt: "Cần chuẩn bị kiến thức gì cho môn Machine Learning (CS402)?",
+      desc: "Cần chuẩn bị kiến thức nền nào trước khi học Machine Learning?",
+      prompt: "Cần chuẩn bị kiến thức nền nào trước khi học Machine Learning?",
       icon: BookOpen,
       color: "from-blue-500/20 to-indigo-500/20 text-blue-600 dark:text-blue-400",
     },
@@ -326,10 +327,10 @@ export const StreamingChatBox: React.FC = () => {
   ];
 
   const samplePrompts = [
-    "Cần chuẩn bị kiến thức gì cho môn CS402?",
-    "Lộ trình chứng chỉ AWS cho sinh viên VKU?",
+    "Cần chuẩn bị kiến thức gì trước khi học Machine Learning?",
+    "Lộ trình chứng chỉ AWS trước khi đi thực tập?",
     "Xây dựng đồ án Microservices như thế nào?",
-    "Cách cải thiện GPA từ 2.89 lên 3.2?",
+    "Dựa trên hồ sơ hiện có, tôi nên cải thiện kết quả học tập thế nào?",
   ];
 
   return (
