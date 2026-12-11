@@ -369,8 +369,7 @@ export class ApiService {
     onChunk: (chunk: string) => void,
     onComplete: () => void,
     onError: (err: any) => void,
-    skillsContext?: { mastered?: string[]; missing?: string[] },
-    gpa?: number
+    skillsContext?: { mastered?: string[]; missing?: string[] }
   ) {
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/chat/stream`, {
@@ -383,13 +382,11 @@ export class ApiService {
           conversation_id: `conv-${Date.now()}`,
           message,
           major_focus: targetMajor,
-          gpa: gpa || 3.2,
           mastered_skills: skillsContext?.mastered || [],
           missing_skills: skillsContext?.missing || [],
           student_profile_context: `Định hướng: ${targetMajor} | Kỹ năng cần bù đắp: ${skillsContext?.missing?.join(", ") || "Chưa xác định"}`,
           context: {
             target_major: targetMajor,
-            current_gpa: gpa || 3.2,
             missing_skills: skillsContext?.missing || []
           }
         })

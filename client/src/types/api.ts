@@ -219,6 +219,8 @@ export interface ChatStreamRequest {
   student_id?: string;
   session_id?: string;
   curriculum_cohort_year?: number;
+  curriculum_program_slug?: string;
+  clarification_question?: string;
   student_profile_context?: string;
   major_focus?: string;
 }

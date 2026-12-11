@@ -505,8 +505,10 @@ export const useProfileStore = create<ProfileState>()(
         set({ isGeneratingRoadmap: true });
         try {
           const state = get();
-          const studentId = state.profile!.student_id;
-          const targetMajorId = state.selectedMajor!.major_id;
+          const studentId = state.profile?.student_id;
+          const selectedMajor = state.selectedMajor;
+          if (!studentId || !selectedMajor) throw new Error("Vui lòng chọn chuyên ngành từ kết quả của bạn trước.");
+          const targetMajorId = selectedMajor.major_id;
           const cohortMatch = studentId.match(/^(\d{2})[A-Z]{2,4}\d+$/i);
           if (!cohortMatch) throw new Error("Không xác định được khóa VKU từ mã sinh viên; vui lòng kiểm tra hồ sơ.");
           const curriculumCohortYear = 2000 + Number(cohortMatch[1]);

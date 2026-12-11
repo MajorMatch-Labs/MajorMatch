@@ -33,19 +33,19 @@ export interface StreamChatRequestPayload {
   session_id?: string;
   conversation_id?: string;
   curriculum_cohort_year?: number;
+  curriculum_program_slug?: string;
+  clarification_question?: string;
   target_major?: string;
   major_focus?: string;
   missing_skills?: string[];
   context?: {
     target_major?: string;
-    current_gpa?: number;
     missing_skills?: string[];
   };
   context_skills?: {
     mastered: string[];
     missing: string[];
   };
-  gpa?: number;
 }
 
 export interface StreamChatHandlerOptions {

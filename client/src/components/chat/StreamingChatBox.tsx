@@ -31,6 +31,11 @@ import { SseStreamController } from "@/modules/advisor/services/sseStreamControl
 import { SseConnectionStatus } from "@/modules/advisor/types/sseTypes";
 import { MarkdownMessage } from "@/modules/advisor/components/MarkdownMessage";
 import { ApiService } from "@/services/api";
+import {
+  detectVkuProgramSlug,
+  getPendingCurriculumQuestion,
+  getSelectedVkuProgramSlug,
+} from "@/modules/advisor/services/curriculumChatContext";
 
 interface Message {
   role: "user" | "assistant";
@@ -69,6 +74,7 @@ export const StreamingChatBox: React.FC = () => {
       content: `Xin chào **${displayName}**! Tôi là Trợ lý Cố vấn Học tập AI của hệ thống MajorMatch. Tôi sẵn sàng giải đáp chi tiết về chuyên ngành **${targetMajor}**, phương pháp ôn tập môn tiên quyết hoặc định hướng làm đồ án thực chiến. Bạn muốn tìm hiểu nội dung nào?`,
     },
   ]);
+  const [curriculumProgramSlug, setCurriculumProgramSlug] = useState<string | undefined>();
   const [input, setInput] = useState("");
   const [streamStatus, setStreamStatus] = useState<SseConnectionStatus>("idle");
   const [userScrolledUp, setUserScrolledUp] = useState(false);
@@ -108,6 +114,7 @@ export const StreamingChatBox: React.FC = () => {
     setIsLoadingHistory(true);
     setInput("");
     setSessions([]);
+    setCurriculumProgramSlug(undefined);
     setMessages([]);
     currentAssistantTextRef.current = "";
 
@@ -132,6 +139,7 @@ export const StreamingChatBox: React.FC = () => {
       if (!isCurrent()) return;
       if (history && history.length > 0) {
         setMessages(history);
+        setCurriculumProgramSlug(getSelectedVkuProgramSlug(history));
       } else {
         setMessages([
           {
@@ -139,6 +147,7 @@ export const StreamingChatBox: React.FC = () => {
             content: `Xin chào **${displayName}**! Tôi là Trợ lý Cố vấn Học tập AI của hệ thống MajorMatch. Tôi sẵn sàng giải đáp chi tiết về chuyên ngành **${targetMajor}**, phương pháp ôn tập môn tiên quyết hoặc định hướng làm đồ án thực chiến. Bạn muốn tìm hiểu nội dung nào?`,
           },
         ]);
+        setCurriculumProgramSlug(undefined);
       }
     }).catch(() => {
       if (isCurrent()) setStreamStatus("error");
@@ -161,6 +170,7 @@ export const StreamingChatBox: React.FC = () => {
   const createNewSession = () => {
     const newSid = `session-${Date.now().toString(36)}`;
     setCurrentSessionId(newSid);
+    setCurriculumProgramSlug(undefined);
     setMessages([
       {
         role: "assistant",
@@ -201,6 +211,11 @@ export const StreamingChatBox: React.FC = () => {
     const requestedContext = contextKey;
     const requestId = ++activeRequestRef.current;
     const isCurrent = () => activeRequestRef.current === requestId && contextKeyRef.current === requestedContext && controllerRef.current === controller;
+    const clarificationQuestion = getPendingCurriculumQuestion(messages);
+    const programFromReply = clarificationQuestion ? detectVkuProgramSlug(query) : undefined;
+    const programFromMessage = detectVkuProgramSlug(query);
+    const requestProgramSlug = programFromReply || programFromMessage || curriculumProgramSlug;
+    if (programFromReply || programFromMessage) setCurriculumProgramSlug(requestProgramSlug);
 
     setInput("");
     setUserScrolledUp(false);
@@ -224,12 +239,12 @@ export const StreamingChatBox: React.FC = () => {
         student_id: studentId || undefined,
         session_id: currentSessionId,
         curriculum_cohort_year: curriculumCohortYear,
+        curriculum_program_slug: requestProgramSlug,
+        clarification_question: clarificationQuestion,
         major_focus: targetMajor,
-        gpa: profile?.cumulative_gpa ?? undefined,
         missing_skills: selectedMajor?.skill_gap?.missing_skills || [],
         context: {
           target_major: targetMajor,
-          current_gpa: profile?.cumulative_gpa ?? undefined,
           missing_skills: selectedMajor?.skill_gap?.missing_skills || [],
         },
       },
