@@ -13,7 +13,9 @@ interface StreamSession {
 
 export class SseStreamController {
   private active: StreamSession | null = null;
-  private static readonly DEFAULT_IDLE_TIMEOUT_MS = 45000;
+  // Local Qwen inference can spend over 45 seconds loading the model or
+  // processing a long prompt before its first SSE chunk arrives.
+  private static readonly DEFAULT_IDLE_TIMEOUT_MS = 240000;
 
   public async startStream(endpointUrl: string, payload: StreamChatRequestPayload, options: StreamChatHandlerOptions): Promise<void> {
     this.abort();
