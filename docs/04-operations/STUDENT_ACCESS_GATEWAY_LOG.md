@@ -34,8 +34,9 @@ Khi triển khai, cấu hình cùng một `MAJORMATCH_HPC_TOKEN` ngẫu nhiên t
 
 ## 5. Kết quả kiểm thử local
 
-- Smoke test Gateway và 13 kiểm thử API qua. Ca thử gồm 401/403, hết hạn và thu hồi phiên, migration chạy lặp, lưu hai ngành, tách tiến độ, giữ nguồn/khóa và gửi ngữ cảnh đúng tài khoản sang HPC. Các ca này dùng SQLite tạm và phản hồi HPC có kiểm soát khi cần kiểm tra đường lưu thành công.
+- Smoke test Gateway và toàn bộ 42 kiểm thử backend qua. Trong đó 13 ca API Gateway kiểm tra 401/403, hết hạn và thu hồi phiên, migration chạy lặp, lưu hai ngành, tách tiến độ, giữ nguồn/khóa và gửi ngữ cảnh đúng tài khoản sang HPC. Các ca này dùng SQLite tạm và phản hồi HPC có kiểm soát khi cần kiểm tra đường lưu thành công.
 - Chạy `backend-hpc/tests/live_gateway_local.py` qua Next.js cổng 3000, Gateway 18087, HPC 8017 và Ollama thật. Hai tài khoản test bị chặn truy cập chéo. Qwen trả lời về kỹ năng từ hồ sơ Gateway qua SSE. Node HPC từ chối kết nối thiếu khóa nội bộ. Kiểm tra thu hồi phiên qua Next.js đạt.
+- Một lần đánh giá bằng Qwen thật qua cổng 3000 trả đủ hai hướng Fullstack và Cloud/DevOps trong 10,0 giây. Đây là thời gian của một lượt chạy local.
 - ChromaDB local có 264 đoạn cho chat và 0 bản ghi trong collection học phần dành cho lộ trình. API tạo lộ trình thật trả `503` và không ghi bản thay thế. Đường lưu lộ trình thành công đã được kiểm tra bằng API test; cần nạp học phần có nguồn để chạy sinh lộ trình thật.
 - TypeScript đạt, 27 kiểm thử client liên quan đạt, 2 kiểm thử transport Joy 3 đạt. Bộ Vitest đầy đủ có 87/88 ca đạt. Ca `radarInvalidEvidence` mong mảng rỗng trong khi bộ chuyển đổi radar giữ một trục ở trạng thái `unknown`. Mã và test radar liên quan khớp bản trước thay đổi này.
 - Các kiểm tra trên chạy local. Việc đăng ký mới vẫn dựa trên mã do người dùng khai cho tài khoản chưa có dữ liệu. Quy trình xác minh danh tính chính thức với VKU nằm ngoài phạm vi này.
