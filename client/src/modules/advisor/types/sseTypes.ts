@@ -25,10 +25,24 @@ export interface SseTokenPayload {
   done?: boolean;
   model?: string;
   error?: string;
+  progress?: ChatProgress;
+}
+
+export interface ChatProgress {
+  phase: string;
+  label: string;
+}
+
+export type ChatModelId = 'qwen-base' | 'qwen-vku-qlora';
+
+export interface ChatModelStatus {
+  id: ChatModelId;
+  available: boolean;
 }
 
 export interface StreamChatRequestPayload {
   message: string;
+  model_id?: ChatModelId;
   student_id?: string;
   session_id?: string;
   conversation_id?: string;
@@ -52,6 +66,7 @@ export interface StreamChatHandlerOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   onToken: (token: string) => void;
+  onProgress?: (progress: ChatProgress) => void;
   onStatusChange?: (status: SseConnectionStatus) => void;
   onComplete?: () => void;
   onError?: (error: Error) => void;

@@ -111,6 +111,11 @@ export class SseLineBufferParser {
         done,
         model: parsed.model,
         error: parsed.error,
+        progress: event.event === 'progress'
+          && typeof parsed.progress?.phase === 'string'
+          && typeof parsed.progress?.label === 'string'
+          ? { phase: parsed.progress.phase, label: parsed.progress.label }
+          : undefined,
       };
     } catch {
       // Neu khong phai JSON thi coi nguyen van data la token text

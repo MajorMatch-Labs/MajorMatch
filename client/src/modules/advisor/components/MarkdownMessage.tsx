@@ -8,9 +8,55 @@ import React from 'react';
 
 interface MarkdownMessageProps {
   content: string;
+  isStreaming?: boolean;
 }
 
-export const MarkdownMessage: React.FC<MarkdownMessageProps> = ({ content }) => {
+function collectCitations(content: string, isStreaming: boolean) {
+  const citations = new Map<string, string>();
+  const indexedSources: string[] = [];
+  let fence: string | undefined;
+
+  const addCitation = (citation: string) => {
+    const label = citation.trim().replace(/\s+/gu, ' ');
+    const key = label.normalize('NFC').toLocaleLowerCase('vi-VN').replace(/\s*,\s*/gu, ',');
+    if (key && !citations.has(key)) citations.set(key, label);
+  };
+
+  const lines = content.split(/\r?\n/u).flatMap((line, index, allLines) => {
+    const marker = line.match(/^\s*(`{3,}|~{3,})/u)?.[1];
+    if (fence) {
+      if (marker?.startsWith(fence) && line.trim() === marker) fence = undefined;
+      return [line];
+    }
+    if (marker) {
+      fence = marker;
+      return [line];
+    }
+
+    const source = line.match(/^\s*Dòng nguồn:\s*VKU\s*\|[^|]+\|[^|]+\|\s*([^|]+?)\s*\|\s*(body\.[\w.]+)\s*$/iu);
+    if (source) {
+      indexedSources.push(`${source[1]}, ${source[2]}`);
+      return [];
+    }
+
+    let body = line.replace(/(`[^`]*`)|\[Nguồn\s*:\s*([^\[\]]*)\](?!\()/giu, (match, code, citation) => {
+      if (code) return match;
+      addCitation(citation);
+      return '';
+    });
+    if (isStreaming && index === allLines.length - 1) {
+      body = body.replace(/(`[^`]*`)|\[Nguồn\s*:[^\]]*$/giu, (match, code) => code ? match : '');
+    }
+    if (body !== line && /^(?:\s|\*\*|[-*]\s|\d+\.\s)*$/u.test(body)) return [];
+    return [body === line ? line : body.trimEnd()];
+  });
+
+  indexedSources.forEach(addCitation);
+  return { body: lines.join('\n').trim(), citations: [...citations.values()] };
+}
+
+export const MarkdownMessage: React.FC<MarkdownMessageProps> = ({ content, isStreaming = false }) => {
+  const { body, citations } = collectCitations(content, isStreaming);
   // Xu ly dinh dang co ban: tach dong va format headers, bold, code block
   const renderFormattedText = (text: string) => {
     const lines = text.split('\n');
@@ -98,5 +144,17 @@ export const MarkdownMessage: React.FC<MarkdownMessageProps> = ({ content }) => 
     });
   };
 
-  return <div className="space-y-0.5 select-text">{renderFormattedText(content)}</div>;
+  return (
+    <div className="select-text">
+      {body && <div className="space-y-0.5">{renderFormattedText(body)}</div>}
+      {!isStreaming && citations.length > 0 && (
+        <footer className="mt-3 border-t border-slate-200 pt-2 text-slate-600 dark:border-slate-700 dark:text-slate-300">
+          <p className="font-semibold">Nguồn</p>
+          <ul className="mt-1 space-y-1">
+            {citations.map((citation) => <li key={citation}>{citation}</li>)}
+          </ul>
+        </footer>
+      )}
+    </div>
+  );
 };

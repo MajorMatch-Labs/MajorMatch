@@ -28,7 +28,7 @@ import {
 import { useProfileStore } from "@/stores/useProfileStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { SseStreamController } from "@/modules/advisor/services/sseStreamController";
-import { SseConnectionStatus } from "@/modules/advisor/types/sseTypes";
+import { ChatProgress, SseConnectionStatus } from "@/modules/advisor/types/sseTypes";
 import { MarkdownMessage } from "@/modules/advisor/components/MarkdownMessage";
 import { ApiService } from "@/services/api";
 import {
@@ -40,6 +40,9 @@ import {
 interface Message {
   role: "user" | "assistant";
   content: string;
+  requestId?: number;
+  progress?: ChatProgress[];
+  elapsedMs?: number;
 }
 
 interface ChatSession {
@@ -48,6 +51,8 @@ interface ChatSession {
   last_message: string;
   updated_at: string;
 }
+
+const elapsedSecondsFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 export const StreamingChatBox: React.FC = () => {
   const { selectedMajor, profile, riasecAnswers, selectedCareerTags } = useProfileStore();
@@ -208,6 +213,7 @@ export const StreamingChatBox: React.FC = () => {
     if (!query || isStreaming || isLoadingHistory) return;
     const controller = controllerRef.current;
     if (!controller) return;
+    const startedAt = performance.now();
     const requestedContext = contextKey;
     const requestId = ++activeRequestRef.current;
     const isCurrent = () => activeRequestRef.current === requestId && contextKeyRef.current === requestedContext && controllerRef.current === controller;
@@ -221,13 +227,11 @@ export const StreamingChatBox: React.FC = () => {
     setInput("");
     setUserScrolledUp(false);
     const userMsg: Message = { role: "user", content: query };
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg, { role: "assistant", content: "", requestId }]);
 
     // Lưu tin nhắn người dùng vào CSDL
-    ApiService.saveChatMessage(studentId, "user", query, currentSessionId);
+    if (studentId) ApiService.saveChatMessage(studentId, "user", query, currentSessionId);
 
-    // Tạo tin nhắn trợ lý nhận stream
-    setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
     currentAssistantTextRef.current = "";
 
     const apiBaseUrl = typeof window !== "undefined" ? "" : (process.env.NEXT_PUBLIC_API_URL || "");
@@ -252,25 +256,32 @@ export const StreamingChatBox: React.FC = () => {
       {
         onToken: (token) => {
           if (!isCurrent()) return;
+          const firstToken = !currentAssistantTextRef.current;
           currentAssistantTextRef.current += token;
-          setMessages((prev) => {
-            if (prev.length === 0) return prev;
-            const next = [...prev];
-            const lastIdx = next.length - 1;
-            if (next[lastIdx]?.role === "assistant") {
-              next[lastIdx] = {
-                ...next[lastIdx],
-                content: next[lastIdx].content + token,
-              };
-            }
-            return next;
-          });
+          setMessages((prev) => prev.map((msg) => msg.requestId === requestId ? {
+            ...msg,
+            content: msg.content + token,
+            progress: firstToken
+              ? [...(msg.progress ?? []), { phase: "receiving", label: "Đang hiển thị câu trả lời…" }].slice(-10)
+              : msg.progress,
+          } : msg));
         },
         onStatusChange: (status) => { if (isCurrent()) setStreamStatus(status); },
+        onProgress: (progress) => {
+          if (!isCurrent()) return;
+          setMessages((prev) => prev.map((msg) =>
+            msg.requestId === requestId && msg.progress?.at(-1)?.label !== progress.label
+              ? { ...msg, progress: [...(msg.progress ?? []), progress].slice(-10) }
+              : msg
+          ));
+        },
         onComplete: () => {
           if (!isCurrent()) return;
           setStreamStatus("completed");
-          if (currentAssistantTextRef.current) {
+          if (!currentAssistantTextRef.current.trim()) return;
+          const elapsedMs = performance.now() - startedAt;
+          setMessages((prev) => prev.map((msg) => msg.requestId === requestId ? { ...msg, elapsedMs } : msg));
+          if (studentId) {
             ApiService.saveChatMessage(studentId, "assistant", currentAssistantTextRef.current, currentSessionId);
             loadSessions();
           }
@@ -537,46 +548,75 @@ export const StreamingChatBox: React.FC = () => {
 
           {/* Danh sách tin nhắn hội thoại */}
           <div className="max-w-3xl mx-auto space-y-4">
-            {messages.map((msg, idx) => (
-              <div
-                key={idx}
-                className={`flex items-start gap-3 ${
-                  msg.role === "user" ? "justify-end" : "justify-start"
-                }`}
-              >
-                {msg.role === "assistant" && (
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-                    <Bot className="w-4 h-4" />
-                  </div>
-                )}
-
+            {messages.map((msg, idx) => {
+              const isCurrentAnswer = msg.role === "assistant" && isStreaming && msg.requestId === activeRequestRef.current;
+              const details = msg.progress ?? [];
+              const hasElapsedTime = msg.elapsedMs !== undefined;
+              return (
                 <div
-                  className={`rounded-2xl px-4 sm:px-5 py-3 text-xs leading-relaxed max-w-[85%] ${
-                    msg.role === "user"
-                      ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20 rounded-tr-xs"
-                      : "bg-white dark:bg-slate-900/90 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800/80 shadow-xs rounded-tl-xs"
+                  key={idx}
+                  className={`flex items-start gap-3 ${
+                    msg.role === "user" ? "justify-end" : "justify-start"
                   }`}
                 >
-                  {msg.content ? (
-                    msg.role === "assistant" ? (
-                      <MarkdownMessage content={msg.content} />
-                    ) : (
-                      <span className="whitespace-pre-wrap">{msg.content}</span>
-                    )
-                  ) : (
-                    isStreaming ? <span className="inline-flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-medium">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang tổng hợp tri thức...
-                    </span> : <span className="text-slate-500">Chưa có nội dung phản hồi.</span>
+                  {msg.role === "assistant" && (
+                    <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
+                      <Bot className="w-4 h-4" />
+                    </div>
+                  )}
+
+                  <div className={`flex max-w-[85%] flex-col items-start ${hasElapsedTime ? "min-w-[min(18rem,85%)]" : "min-w-0"}`}>
+                    <div
+                      className={`max-w-full break-words rounded-2xl px-4 sm:px-5 py-3 text-xs leading-relaxed ${
+                        msg.role === "user"
+                          ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20 rounded-tr-xs"
+                          : "bg-white dark:bg-slate-900/90 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800/80 shadow-xs rounded-tl-xs"
+                      }`}
+                    >
+                      {isCurrentAnswer && (
+                        <p role="status" className={`flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200 ${msg.content ? "mb-2" : ""}`}>
+                          <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-600 motion-reduce:animate-none dark:text-indigo-400" />
+                          {details.at(-1)?.label ?? (streamStatus === "connecting" ? "Đang kết nối tới trợ lý…" : "Đã kết nối. Đang chờ model…")}
+                        </p>
+                      )}
+                      {msg.content ? (
+                        msg.role === "assistant" ? (
+                          <MarkdownMessage content={msg.content} isStreaming={isCurrentAnswer} />
+                        ) : (
+                          <span className="whitespace-pre-wrap">{msg.content}</span>
+                        )
+                      ) : !isCurrentAnswer && (
+                        <span className="text-slate-500">Chưa có nội dung phản hồi.</span>
+                      )}
+                    </div>
+                    {msg.role === "assistant" && details.length > 0 && (
+                      <details className="group w-full text-xs text-slate-600 dark:text-slate-300">
+                        <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-2 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+                          <span className="flex items-center gap-1">
+                            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 group-open:rotate-90" />
+                            Chi tiết các bước
+                          </span>
+                          {msg.elapsedMs !== undefined && (
+                            <span className="ml-auto tabular-nums">
+                              Đã xử lý trong {elapsedSecondsFormatter.format(msg.elapsedMs / 1000)} giây
+                            </span>
+                          )}
+                        </summary>
+                        <ol className="ml-2 max-h-40 list-decimal space-y-1 overflow-auto rounded-lg border border-slate-200 bg-slate-50 py-2 pl-7 pr-3 dark:border-slate-700 dark:bg-slate-900">
+                          {details.map(({ label }, index) => <li key={index}>{label}</li>)}
+                        </ol>
+                      </details>
+                    )}
+                  </div>
+
+                  {msg.role === "user" && (
+                    <div className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      {avatarLetter}
+                    </div>
                   )}
                 </div>
-
-                {msg.role === "user" && (
-                  <div className="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                    {avatarLetter}
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
             <div ref={messagesEndRef} />
           </div>
         </div>

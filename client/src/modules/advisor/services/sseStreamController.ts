@@ -63,6 +63,7 @@ export class SseStreamController {
           if (!this.isCurrent(session)) return;
           const token = SseLineBufferParser.extractTokenPayload(event);
           if (token?.error) throw new Error(token.error);
+          if (token?.progress) options.onProgress?.(token.progress);
           if (token?.token) options.onToken(token.token);
           if (token?.done) {
             this.finish(session, 'completed');

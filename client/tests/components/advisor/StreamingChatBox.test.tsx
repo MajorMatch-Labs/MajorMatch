@@ -48,6 +48,33 @@ async function sendMessage() {
 }
 
 describe('Advisor conversation ownership', () => {
+  it('places each source at the end and shows elapsed time beside the steps after completion', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    render(<StreamingChatBox />);
+    const answer = await sendMessage();
+    const filename = 'Mo ta CTDT 2023 - Cu nhan CNTT - CB.docx';
+    const locator = 'body.table.3.row.80';
+    const citation = `${filename}, ${locator}`;
+    act(() => answer.onToken([
+      `Dòng nguồn: VKU | CNTT | Khóa 2023 | ${filename} | ${locator}`,
+      `AI2014 là Học sâu. [Nguồn: ${citation}]`,
+      'Tài liệu chưa nêu học phần tiên quyết.',
+      `[Nguồn: ${citation}]`,
+    ].join('\n')));
+    expect(screen.getByText('AI2014 là Học sâu.')).toBeTruthy();
+    expect(screen.queryByText('Nguồn', { exact: true })).toBeNull();
+    expect(screen.queryByText(/Đã xử lý trong/)).toBeNull();
+
+    now.mockReturnValue(13400);
+    await act(async () => answer.onComplete?.());
+    const source = screen.getByText(citation);
+    expect(screen.getByText('Nguồn', { exact: true }).closest('footer')?.contains(source)).toBe(true);
+    expect(source.closest('footer')?.previousElementSibling?.lastElementChild?.textContent).toBe('Tài liệu chưa nêu học phần tiên quyết.');
+    expect(screen.queryByText(/Dòng nguồn:/)).toBeNull();
+    const duration = screen.getByText('Đã xử lý trong 12,4 giây');
+    expect(duration.closest('summary')).toBe(screen.getByText('Chi tiết các bước').closest('summary'));
+  });
+
   it('ignores late tokens and completion after Stop, retaining partial output', async () => {
     render(<StreamingChatBox />);
     const old = await sendMessage();
@@ -56,6 +83,7 @@ describe('Advisor conversation ownership', () => {
     act(() => { old.onToken('STALE'); old.onComplete?.(); });
     expect(screen.getByText('Partial answer')).toBeTruthy();
     expect(screen.queryByText(/STALE/)).toBeNull();
+    expect(screen.queryByText(/Đã xử lý trong/)).toBeNull();
     expect(mock.save.mock.calls.filter((call) => call[1] === 'assistant')).toHaveLength(0);
     expect(screen.getByRole('status').textContent).toContain('đã dừng');
     expect(mock.abort).toHaveBeenCalled();
