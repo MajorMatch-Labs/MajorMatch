@@ -27,6 +27,32 @@ export class ApiService {
     return fetch(url, { ...init, headers });
   }
 
+  private static async waitForJob(response: Response): Promise<Response> {
+    if (response.status !== 202) return response;
+    const { job_id: jobId } = await response.json();
+    if (typeof jobId !== "string" || !/^[a-f0-9]{32}$/.test(jobId)) {
+      throw new Error("Máy chủ trả mã tác vụ không hợp lệ.");
+    }
+    const deadline = Date.now() + 30 * 60 * 1000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      const poll = await this.studentFetch(`${API_BASE_URL}/api/v1/jobs/${jobId}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
+      if (!poll || poll.status >= 500 || poll.status === 429) continue;
+      if (!poll.ok) return poll;
+      const job = await poll.json();
+      if (job.status === "succeeded" || job.status === "failed") {
+        return new Response(JSON.stringify(job.result), {
+          status: job.http_status,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+    throw new Error("Tác vụ vẫn đang chờ. Kết quả sẽ được lưu vào hồ sơ khi xử lý xong.");
+  }
+
   static revokeStudentSession(token: string): Promise<Response> {
     return fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
       method: "POST", headers: { Authorization: `Bearer ${token}` }, keepalive: true,
@@ -90,11 +116,11 @@ export class ApiService {
       formData.append("student_id", studentId);
     }
 
-    const res = await this.studentFetch(`${API_BASE_URL}/api/v1/profile/upload-transcript`, {
+    const res = await this.waitForJob(await this.studentFetch(`${API_BASE_URL}/api/v1/profile/upload-transcript`, {
       method: "POST",
       body: formData,
       signal: AbortSignal.timeout(120000)
-    });
+    }));
 
     if (!res.ok) {
       const errorBody = await res.json().catch(() => null);
@@ -156,12 +182,12 @@ export class ApiService {
   static async calculateMatch(
     requestPayload: CalculateMatchRequest
   ): Promise<CalculateMatchResponse> {
-    const res = await this.studentFetch(`${API_BASE_URL}/api/v1/assessment/calculate-match`, {
+    const res = await this.waitForJob(await this.studentFetch(`${API_BASE_URL}/api/v1/assessment/calculate-match`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(requestPayload),
       signal: AbortSignal.timeout(295000)
-    });
+    }));
 
     if (!res.ok) {
       const errorBody = await res.json().catch(() => null);
@@ -254,12 +280,12 @@ export class ApiService {
   static async generateRoadmap(
     payload: RoadmapGenerationRequest
   ): Promise<RoadmapGenerationResponse> {
-    const res = await this.studentFetch(`${API_BASE_URL}/api/v1/roadmap/generate`, {
+    const res = await this.waitForJob(await this.studentFetch(`${API_BASE_URL}/api/v1/roadmap/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(140000)
-    });
+    }));
 
     if (!res.ok) {
       const errorText = await res.text().catch(() => "");

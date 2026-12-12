@@ -13,8 +13,13 @@ export async function POST(request: Request): Promise<Response> {
       cache: "no-store",
       signal: request.signal,
     });
+    const requestId = upstream.headers.get("X-Request-ID");
+    const correlationHeaders: Record<string, string> = requestId ? { "X-Request-ID": requestId } : {};
     if (!upstream.ok || !upstream.body) {
-      return new Response(upstream.body, { status: upstream.status });
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: correlationHeaders,
+      });
     }
 
     // Flush the SSE headers while the gateway waits for the first model token.
@@ -31,6 +36,7 @@ export async function POST(request: Request): Promise<Response> {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         "X-Accel-Buffering": "no",
+        ...correlationHeaders,
       },
     });
   } catch (error) {

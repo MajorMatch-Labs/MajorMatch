@@ -4,9 +4,12 @@ on:
   pull_request:
     paths:
       - backend-hpc/cloud_gateway.py
+      - backend-hpc/cloud_jobs.py
+      - backend-hpc/cloud_metrics.py
       - backend-hpc/requirements-gateway.txt
       - backend-hpc/tests/gateway_smoke.py
       - backend-hpc/tests/test_gateway_ingestion.py
+      - backend-hpc/tests/test_cloud_jobs.py
       - backend-hpc/scripts/deploy_gateway_ec2.sh
       - .github/workflows/deploy-gateway-ec2.yml
   push:
@@ -14,9 +17,12 @@ on:
       - main
     paths:
       - backend-hpc/cloud_gateway.py
+      - backend-hpc/cloud_jobs.py
+      - backend-hpc/cloud_metrics.py
       - backend-hpc/requirements-gateway.txt
       - backend-hpc/tests/gateway_smoke.py
       - backend-hpc/tests/test_gateway_ingestion.py
+      - backend-hpc/tests/test_cloud_jobs.py
       - backend-hpc/scripts/deploy_gateway_ec2.sh
       - .github/workflows/deploy-gateway-ec2.yml
   workflow_dispatch:
@@ -37,12 +43,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install gateway dependencies
-        run: python -m pip install -r backend-hpc/requirements-gateway.txt
+        run: python -m pip install -r backend-hpc/requirements-gateway.txt 'moto[sqs]>=5,<6'
       - name: Check syntax and isolated API flow
         run: |
           python -m py_compile backend-hpc/cloud_gateway.py
           python backend-hpc/tests/gateway_smoke.py
           python -m unittest discover -s backend-hpc/tests -p test_gateway_ingestion.py -v
+          PYTHONPATH=backend-hpc python -m unittest discover -s backend-hpc/tests -p test_cloud_jobs.py -v
       - name: Check deployment script syntax
         run: bash -n backend-hpc/scripts/deploy_gateway_ec2.sh
 
@@ -55,7 +62,7 @@ jobs:
       - name: Package gateway release
         run: |
           tar -czf gateway-release.tar.gz -C backend-hpc \
-            cloud_gateway.py requirements-gateway.txt \
+            cloud_gateway.py cloud_jobs.py cloud_metrics.py requirements-gateway.txt \
             tests/gateway_smoke.py scripts/deploy_gateway_ec2.sh
       - name: Deploy over SSH
         env:
