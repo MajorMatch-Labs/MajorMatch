@@ -21,12 +21,14 @@ export default function RoadmapPage() {
     analysisStudentId,
     profile,
     isGeneratingRoadmap,
+    generateRoadmapAction,
     loadSavedRoadmapAction,
     setSelectedMajor,
     hasHydrated,
   } = useProfileStore();
 
   const [isInitialSyncing, setIsInitialSyncing] = useState(true);
+  const [roadmapError, setRoadmapError] = useState<string | null>(null);
 
   // Tự động kiểm tra và nạp lộ trình đã lưu trong CSDL
   useEffect(() => {
@@ -82,8 +84,13 @@ export default function RoadmapPage() {
     activeRoadmap.semesters.length > 0
   );
 
-  const handleGenerateForActiveMajor = () => {
-    router.push("/result");
+  const handleGenerateForActiveMajor = async () => {
+    setRoadmapError(null);
+    try {
+      await generateRoadmapAction();
+    } catch {
+      setRoadmapError("Chưa thể tạo lại lộ trình. Vui lòng kiểm tra kết nối rồi thử lại.");
+    }
   };
 
   if (isInitialSyncing || !hasHydrated) {
@@ -135,10 +142,10 @@ export default function RoadmapPage() {
               disabled={isGeneratingRoadmap}
               onClick={handleGenerateForActiveMajor}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 dark:bg-slate-900/60 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white text-xs font-medium shadow-sm transition-colors disabled:opacity-50"
-              title="Chọn học kỳ hiện tại trên trang kết quả trước khi tạo lại"
+              title="Tạo lại lộ trình cho chuyên ngành đang chọn"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingRoadmap ? "animate-spin" : ""}`} />
-              <span>Chọn học kỳ để tạo lại</span>
+              <span>{isGeneratingRoadmap ? "Đang tạo lại lộ trình..." : "Tạo lại lộ trình"}</span>
             </button>
           )}
           <Link
@@ -157,6 +164,8 @@ export default function RoadmapPage() {
           </Link>
         </div>
       </div>
+
+      {roadmapError && <p role="alert" className="-mt-5 text-sm text-rose-600 dark:text-rose-400">{roadmapError}</p>}
 
       {/* 2. Thanh Chuyển đổi Nhanh giữa Top 5 Chuyên ngành */}
       {availableMajors.length > 0 && (

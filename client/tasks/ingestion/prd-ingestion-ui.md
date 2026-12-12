@@ -55,6 +55,12 @@ The prerequisite audit is [project-audit-pre-ui-prd.md](../project-audit-pre-ui-
 
 The ingestion UI must let a learner submit a supported PDF when available, or complete a survey-only path when no university transcript exists. It must make required information, validation, processing state, data source, and recovery explicit. The UI must not convert a failed live request into a personal-looking synthetic result.
 
+### Learner decision: accept partial CV evidence
+
+- A readable PDF submitted through the profile upload is not rejected merely because GPA, course rows, credits, CV section labels, or detectable skills are absent. Parsed course evidence classifies a transcript; a clearly identified invoice, syllabus, lecture, or exam is rejected as unrelated. An otherwise readable PDF with an unfamiliar CV layout is accepted as sparse CV evidence. Corrupt/encrypted PDFs, unreadable scans, and transport/size failures remain errors.
+- Missing fields stay missing: cumulative GPA is `null`, courses and detected skills are empty lists, and credits/course counts are zero only as counts. Do not infer GPA, course completion, or skill mastery from an absent field. Show a partial-success warning so the learner can review what was and was not extracted.
+- Matching may treat an unobserved required skill as a zero-evidence gap for comparison, while keeping the profile evidence state distinct from a claim that the learner has no ability.
+
 The main decision on this screen is: **“Which real evidence can I provide, and is it complete enough to request analysis?”** Technical architecture is secondary and should not compete with this decision.
 
 ## 3. Goals
@@ -146,6 +152,7 @@ Only one primary CTA should compete for attention at each step. Architecture ter
 
 - [ ] A semantic file input and an operable select-file button support keyboard, pointer, and drag/drop input.
 - [ ] Exactly one `.pdf` file is accepted case-insensitively when size is 1–10,485,760 bytes inclusive, MIME is `application/pdf`, and the first five bytes are `%PDF-`.
+- [ ] A recognizable but incomplete CV succeeds with only fields actually found; missing academic values do not invalidate upload or trigger inferred GPA/skills.
 - [ ] Zero-byte, 10,485,761-byte, wrong-extension, wrong-MIME, empty-MIME, bad-header, and multiple-file attempts produce distinct actionable errors and no request.
 - [ ] Error text is associated with the input and announced without stealing focus unexpectedly.
 - [ ] Drag-over state does not use motion or color as its only cue.
