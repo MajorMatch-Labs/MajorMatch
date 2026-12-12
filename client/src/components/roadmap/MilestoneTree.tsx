@@ -14,7 +14,7 @@ interface MilestoneTreeProps {
 }
 
 export const MilestoneTree: React.FC<MilestoneTreeProps> = ({ semesters, targetMajor }) => {
-  const { dynamicReadinessScore, completedItems } = useProfileStore();
+  const { dynamicReadinessScore, completedItems, roadmap } = useProfileStore();
 
   const totalCompleted = Object.values(completedItems).filter(Boolean).length;
   const hasSemesters = Array.isArray(semesters) && semesters.length > 0;
@@ -39,7 +39,7 @@ export const MilestoneTree: React.FC<MilestoneTreeProps> = ({ semesters, targetM
           <div className="flex items-baseline gap-2 bg-slate-100 dark:bg-slate-900/80 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
             <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">Job Readiness:</span>
             <span className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-300 font-mono">
-              {dynamicReadinessScore}%
+              {roadmap?.readiness_score == null ? "—" : `${dynamicReadinessScore}%`}
             </span>
           </div>
         </div>

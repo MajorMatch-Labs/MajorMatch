@@ -28,7 +28,7 @@ import {
 import { useProfileStore } from "@/stores/useProfileStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { SseStreamController } from "@/modules/advisor/services/sseStreamController";
-import { ChatProgress, SseConnectionStatus } from "@/modules/advisor/types/sseTypes";
+import { ChatModelId, ChatModelStatus, ChatProgress, SseConnectionStatus } from "@/modules/advisor/types/sseTypes";
 import { MarkdownMessage } from "@/modules/advisor/components/MarkdownMessage";
 import { ApiService } from "@/services/api";
 import {
@@ -52,12 +52,16 @@ interface ChatSession {
   updated_at: string;
 }
 
+const CHAT_MODEL_LABELS: Record<ChatModelId, string> = {
+  "qwen-base": "Qwen 2.5 7B gốc",
+  "qwen-vku-qlora": "Qwen 2.5 7B fine-tune VKU",
+};
 const elapsedSecondsFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 export const StreamingChatBox: React.FC = () => {
   const { selectedMajor, profile, riasecAnswers, selectedCareerTags } = useProfileStore();
-  const { user } = useAuthStore();
-  const studentId = user?.studentId || profile?.student_id || "";
+  const { user, openAuthModal } = useAuthStore();
+  const studentId = user?.role === "admin" ? "" : user?.studentId || "";
   const studentName = user?.name || profile?.full_name || "bạn";
   const displayName = studentName.trim().split(" ").slice(-1)[0] || "Nhật";
   const avatarLetter = displayName.charAt(0).toUpperCase();
@@ -83,7 +87,8 @@ export const StreamingChatBox: React.FC = () => {
   const [input, setInput] = useState("");
   const [streamStatus, setStreamStatus] = useState<SseConnectionStatus>("idle");
   const [userScrolledUp, setUserScrolledUp] = useState(false);
-  const [isHpcOnline, setIsHpcOnline] = useState<boolean | null>(null);
+  const [modelId, setModelId] = useState<ChatModelId>("qwen-base");
+  const [modelCatalog, setModelCatalog] = useState<ChatModelStatus[] | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
 
   // Include evidence as well as the visible major/session in callback ownership.
@@ -100,8 +105,47 @@ export const StreamingChatBox: React.FC = () => {
   const currentAssistantTextRef = useRef<string>("");
 
   const isStreaming = streamStatus === "connecting" || streamStatus === "streaming";
+  const isModelAvailable = modelCatalog?.some((model) => model.id === modelId && model.available);
+
+  useEffect(() => {
+    if (!studentId) { setModelCatalog(null); return; }
+    const controller = new AbortController();
+    const checkModels = async () => {
+      try {
+        const response = await fetch("/api/v1/chat/models", {
+          cache: "no-store",
+          signal: controller.signal,
+          headers: ApiService.sessionHeaders(),
+        });
+        if (response.status === 401 || response.status === 403) {
+          if (!controller.signal.aborted) setModelCatalog([]);
+          return;
+        }
+        if (!response.ok) throw new Error("Không kiểm tra được model");
+        const models: ChatModelStatus[] = await response.json();
+        if (!controller.signal.aborted) setModelCatalog(models);
+      } catch {
+        if (controller.signal.aborted) return;
+        // Older deployments only report Ollama through the health endpoint.
+        const { private_compute_node: node } = await ApiService.checkHealth();
+        if (!controller.signal.aborted) {
+          setModelCatalog((previous) => [
+            { id: "qwen-base", available: node?.status !== "offline" && node?.ollama_status === "online" },
+            ...(previous ?? []).filter((model) => model.id !== "qwen-base").map((model) => ({ ...model, available: false })),
+          ]);
+        }
+      }
+    };
+    void checkModels();
+    const interval = setInterval(() => void checkModels(), 15000);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [studentId]);
 
   const loadSessions = useCallback(() => {
+    if (!studentId) return;
     const requestedContext = contextKeyRef.current;
     const requestedController = controllerRef.current;
     ApiService.getChatSessions(studentId).then((sess) => {
@@ -123,24 +167,10 @@ export const StreamingChatBox: React.FC = () => {
     setMessages([]);
     currentAssistantTextRef.current = "";
 
-    const checkNodeStatus = () => {
-      ApiService.checkHealth()
-        .then((h) => {
-          if (isCurrent()) {
-            const node = h?.private_compute_node;
-            setIsHpcOnline(node?.status !== "offline" && node?.ollama_status === "online");
-          }
-        })
-        .catch(() => {
-          if (isCurrent()) setIsHpcOnline(false);
-        });
-    };
-
-    checkNodeStatus();
     loadSessions();
-    const intervalId = setInterval(checkNodeStatus, 15000);
 
-    ApiService.getChatHistory(studentId, currentSessionId).then((history) => {
+    const historyRequest = studentId ? ApiService.getChatHistory(studentId, currentSessionId) : Promise.resolve([]);
+    historyRequest.then((history) => {
       if (!isCurrent()) return;
       if (history && history.length > 0) {
         setMessages(history);
@@ -162,7 +192,6 @@ export const StreamingChatBox: React.FC = () => {
 
     return () => {
       isMounted = false;
-      clearInterval(intervalId);
       controller.abort();
       if (controllerRef.current === controller) controllerRef.current = null;
     };
@@ -210,7 +239,8 @@ export const StreamingChatBox: React.FC = () => {
 
   const handleSend = async (textToSend?: string) => {
     const query = (textToSend || input).trim();
-    if (!query || isStreaming || isLoadingHistory) return;
+    if (!studentId) { openAuthModal("login"); return; }
+    if (!query || isStreaming || isLoadingHistory || !isModelAvailable) return;
     const controller = controllerRef.current;
     if (!controller) return;
     const startedAt = performance.now();
@@ -219,7 +249,8 @@ export const StreamingChatBox: React.FC = () => {
     const isCurrent = () => activeRequestRef.current === requestId && contextKeyRef.current === requestedContext && controllerRef.current === controller;
     const pendingCurriculumQuestion = getPendingCurriculumQuestion(messages);
     const programFromReply = pendingCurriculumQuestion ? detectVkuProgramSlug(query) : undefined;
-    const clarificationQuestion = programFromReply ? pendingCurriculumQuestion : undefined;
+    const cohortReply = /^(?:khóa\s*|k\s*)?(?:20)?\d{2}$/iu.test(query);
+    const clarificationQuestion = programFromReply || cohortReply ? pendingCurriculumQuestion : undefined;
     const programFromMessage = detectVkuProgramSlug(query);
     const requestProgramSlug = programFromReply || programFromMessage || curriculumProgramSlug;
     if (programFromReply || programFromMessage) setCurriculumProgramSlug(requestProgramSlug);
@@ -241,6 +272,8 @@ export const StreamingChatBox: React.FC = () => {
       endpoint,
       {
         message: query,
+        model_id: modelId,
+        target_major_id: selectedMajor?.major_id,
         student_id: studentId || undefined,
         session_id: currentSessionId,
         curriculum_cohort_year: curriculumCohortYear,
@@ -254,6 +287,7 @@ export const StreamingChatBox: React.FC = () => {
         },
       },
       {
+        headers: ApiService.sessionHeaders(),
         onToken: (token) => {
           if (!isCurrent()) return;
           const firstToken = !currentAssistantTextRef.current;
@@ -439,7 +473,7 @@ export const StreamingChatBox: React.FC = () => {
       {/* 2. MAIN CHAT STAGE (GEMINI / CHATGPT CENTER STAGE) */}
       <main className="flex-1 flex flex-col h-full min-w-0 relative bg-gradient-to-b from-transparent via-slate-50/20 to-slate-100/40 dark:via-slate-900/10 dark:to-slate-950/20">
         {/* Top Header Bar */}
-        <header className="h-14 px-4 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between shrink-0 bg-white/60 dark:bg-slate-900/40 backdrop-blur-sm">
+        <header className="min-h-14 px-4 py-1 border-b border-slate-200 dark:border-slate-800/80 flex flex-wrap gap-x-4 items-center justify-between shrink-0 bg-white dark:bg-slate-900">
           <div className="flex items-center gap-2.5">
             <button
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -457,36 +491,38 @@ export const StreamingChatBox: React.FC = () => {
               <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                 MajorMatch AI
               </span>
-              <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                {isHpcOnline ? "Qwen 2.5 7B" : "Cố vấn học tập"}
-              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 text-sm text-slate-700 dark:text-slate-200">
+              <label htmlFor="advisor-chat-model">Model</label>
+              <select
+                id="advisor-chat-model"
+                value={modelId}
+                onChange={(event) => setModelId(event.target.value as ChatModelId)}
+                disabled={isStreaming || modelCatalog === null}
+                className="min-h-11 min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-70 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+              >
+                <option value="qwen-base">{CHAT_MODEL_LABELS["qwen-base"]}</option>
+                {(modelId === "qwen-vku-qlora" || modelCatalog?.some((model) => model.id === "qwen-vku-qlora")) && (
+                  <option value="qwen-vku-qlora">{CHAT_MODEL_LABELS["qwen-vku-qlora"]}</option>
+                )}
+              </select>
+            </div>
             {/* HPC Status Badge */}
             <div
               aria-live="polite"
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-medium border ${
-                isHpcOnline
+                isModelAvailable
                   ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
                   : "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300"
               }`}
             >
               <Cpu className="w-3 h-3" />
-              <span>{isHpcOnline === null ? "Đang kiểm tra AI" : isHpcOnline ? "AI đang sẵn sàng" : "AI chưa sẵn sàng"}</span>
+              <span>{!studentId ? "Cần đăng nhập" : modelCatalog === null ? "Đang kiểm tra model" : isModelAvailable ? "Sẵn sàng" : "Model chưa sẵn sàng"}</span>
             </div>
 
-            {streamStatus === "streaming" && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30 animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Trả lời lời...
-              </span>
-            )}
-            {streamStatus === "connecting" && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/30">
-                <Loader2 className="w-3 h-3 animate-spin" /> Kết nối...
-              </span>
-            )}
           </div>
         </header>
 
@@ -644,7 +680,7 @@ export const StreamingChatBox: React.FC = () => {
                   <button
                     key={idx}
                     type="button"
-                    disabled={isStreaming}
+                    disabled={isStreaming || !isModelAvailable}
                     onClick={() => handleSend(p)}
                     className="text-[11px] whitespace-nowrap px-3 py-1 rounded-full bg-white/90 hover:bg-indigo-50 dark:bg-slate-800/90 dark:hover:bg-indigo-950/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 transition-colors shadow-2xs"
                   >
@@ -671,7 +707,11 @@ export const StreamingChatBox: React.FC = () => {
                 className="flex-1 bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none py-2"
               />
 
-              {isStreaming ? (
+              {!studentId ? (
+                <button type="button" onClick={() => openAuthModal("login")} className="min-h-11 shrink-0 px-3 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                  Đăng nhập để chat
+                </button>
+              ) : isStreaming ? (
                 <button
                   type="button"
                   onClick={handleStop}
@@ -684,7 +724,7 @@ export const StreamingChatBox: React.FC = () => {
               ) : (
                 <button
                   type="submit"
-                  disabled={!input.trim() || isLoadingHistory}
+                  disabled={!input.trim() || isLoadingHistory || !isModelAvailable}
                   className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-30 disabled:hover:bg-indigo-600 text-white shadow-xs transition-all"
                   title="Gửi tin nhắn"
                 >

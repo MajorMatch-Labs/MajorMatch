@@ -5,10 +5,11 @@
  * Tuần 8 - Chương 8: AI trong Kiểm thử Phần mềm (Testing & Automation)
  */
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useProfileStore } from "../../src/stores/useProfileStore";
 import { MOCK_ROADMAP, MOCK_SKILL_GAP_ANALYSIS } from "../../src/services/mockData";
 import { ProfileData } from "../../src/types/api";
+import { ApiService } from "../../src/services/api";
 
 describe("Integration Test: useProfileStore Lifecycle and State Sync", () => {
   beforeEach(() => {
@@ -63,8 +64,10 @@ describe("Integration Test: useProfileStore Lifecycle and State Sync", () => {
     expect(state.selectedMajor?.major_id).toBe("CS_DATA_AI");
   });
 
-  it("should integrate roadmap and dynamically toggle item completion", () => {
-    useProfileStore.getState().setRoadmap(MOCK_ROADMAP);
+  it("should integrate roadmap and dynamically toggle item completion", async () => {
+    const save = vi.spyOn(ApiService, "saveRoadmapProgress").mockResolvedValue(true);
+    useProfileStore.setState({ profile: { student_id: "SV-TEST-2026", courses: [], detected_skills: [] } });
+    useProfileStore.getState().setRoadmap({ ...MOCK_ROADMAP, target_major_id: "CS_DATA_AI" });
 
     let state = useProfileStore.getState();
     expect(state.roadmap).not.toBeNull();
@@ -84,6 +87,9 @@ describe("Integration Test: useProfileStore Lifecycle and State Sync", () => {
     useProfileStore.getState().toggleCompletedItem(courseCode, "course");
     state = useProfileStore.getState();
     expect(state.completedItems[courseCode]).toBe(false);
+    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.calls[1]).toEqual(["SV-TEST-2026", state.roadmap?.target_major_id, { [courseCode]: false }]);
+    save.mockRestore();
   });
 
   it("should manage RIASEC scores and career tags", () => {

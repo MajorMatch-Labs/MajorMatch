@@ -33,9 +33,12 @@ export class SseStreamController {
       if (options.signal?.aborted) this.stop(session);
       if (!this.isCurrent(session)) return;
       this.resetIdleTimer(session, timeoutMs);
+      const headers = new Headers(options.headers);
+      headers.set('Content-Type', 'application/json');
+      headers.set('Accept', 'text/event-stream');
       const response = await fetch(endpointUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        headers,
         body: JSON.stringify(payload),
         // External cancellation is forwarded to this controller; abort() always works.
         signal: session.controller.signal,

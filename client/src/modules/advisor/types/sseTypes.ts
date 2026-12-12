@@ -42,6 +42,7 @@ export interface ChatModelStatus {
 
 export interface StreamChatRequestPayload {
   message: string;
+  target_major_id?: string;
   model_id?: ChatModelId;
   student_id?: string;
   session_id?: string;
@@ -64,6 +65,7 @@ export interface StreamChatRequestPayload {
 
 export interface StreamChatHandlerOptions {
   signal?: AbortSignal;
+  headers?: HeadersInit;
   timeoutMs?: number;
   onToken: (token: string) => void;
   onProgress?: (progress: ChatProgress) => void;

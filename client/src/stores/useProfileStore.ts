@@ -17,6 +17,12 @@ import {
 } from "../types/api";
 import { ApiService } from "../services/api";
 
+let progressQueue = Promise.resolve();
+
+function roadmapIndex(roadmaps: RoadmapGenerationResponse[]): Record<string, RoadmapGenerationResponse> {
+  return Object.fromEntries(roadmaps.flatMap((item) => item.target_major_id ? [[item.target_major_id, item]] : []));
+}
+
 interface ProfileState {
   // Dữ liệu hồ sơ học tập
   profile: ProfileData | null;
@@ -151,10 +157,7 @@ export const useProfileStore = create<ProfileState>()(
               roadmap: savedRoadmap,
               completedItems: savedRoadmap.completed_items || {},
               dynamicReadinessScore:
-                savedRoadmap.readiness_score ||
-                savedRoadmap.job_readiness_percentage ||
-                major.match_percentage ||
-                45.6
+                savedRoadmap.readiness_score ?? savedRoadmap.job_readiness_percentage ?? 0
             };
           }
 
@@ -163,7 +166,7 @@ export const useProfileStore = create<ProfileState>()(
             selectedMajor: major,
             roadmap: null,
             completedItems: {},
-            dynamicReadinessScore: major.match_percentage || 40.0
+            dynamicReadinessScore: major.match_percentage ?? 0
           };
         }),
 
@@ -171,14 +174,15 @@ export const useProfileStore = create<ProfileState>()(
 
       setRoadmap: (roadmap) =>
         set((state) => {
-          const majorId = roadmap.target_major_id || state.selectedMajor?.major_id || "DEVOPS_CLOUD";
+          const majorId = roadmap.target_major_id || state.selectedMajor?.major_id;
+          const active = { ...roadmap, target_major_id: majorId };
           return {
-            roadmap,
+            roadmap: active,
             roadmapsByMajor: {
               ...(state.roadmapsByMajor || {}),
-              [majorId]: roadmap
+              ...(majorId ? { [majorId]: active } : {}),
             },
-            dynamicReadinessScore: roadmap.readiness_score || roadmap.job_readiness_percentage || 45.6,
+            dynamicReadinessScore: roadmap.readiness_score ?? roadmap.job_readiness_percentage ?? 0,
             completedItems: roadmap.completed_items || {}
           };
         }),
@@ -186,169 +190,47 @@ export const useProfileStore = create<ProfileState>()(
       setGeneratingRoadmap: (isGeneratingRoadmap) => set({ isGeneratingRoadmap }),
 
 
-      toggleCompletedItem: (itemId, itemType) =>
-        set((state) => {
-          const isCurrentlyCompleted = !!state.completedItems[itemId];
-          const newCompleted = {
-            ...state.completedItems,
-            [itemId]: !isCurrentlyCompleted
-          };
+      toggleCompletedItem: (itemId) => {
+        const { profile, roadmap, completedItems } = get();
+        const studentId = profile?.student_id;
+        const majorId = roadmap?.target_major_id;
+        if (!roadmap || !studentId || !majorId) return;
+        const base = roadmap.initial_readiness_score ?? roadmap.readiness_score;
+        const items = new Set(roadmap.semesters.flatMap((phase) => [
+          ...(phase.recommended_courses ?? []).map((course) => course.course_code),
+          ...(phase.certifications ?? []),
+          ...(phase.practical_projects ?? (phase.practical_project ? [phase.practical_project] : []))
+            .map((project) => project.project_title),
+        ]));
+        if (!items.has(itemId)) return;
+        const next = { ...completedItems, [itemId]: !completedItems[itemId] };
+        const fraction = [...items].filter((id) => next[id]).length / items.size;
+        const score = base === null ? null : Math.round((base + fraction * (100 - base)) * 10) / 10;
+        const updated = { ...roadmap, completed_items: next, readiness_score: score,
+          job_readiness_percentage: score ?? undefined };
+        set((state) => ({
+          roadmap: updated,
+          roadmapsByMajor: { ...state.roadmapsByMajor, [majorId]: updated },
+          completedItems: next,
+          dynamicReadinessScore: score ?? 0,
+        }));
 
-          // 1. Thu thập toàn bộ ID có thể tích chọn và Map kỹ năng tương ứng
-          const allInteractiveIds: string[] = [];
-          const itemSkillsMap: Record<string, string[]> = {};
-
-          (state.roadmap?.semesters || []).forEach((sem) => {
-            // Môn học
-            (sem.recommended_courses || []).forEach((c) => {
-              allInteractiveIds.push(c.course_code);
-              itemSkillsMap[c.course_code] = c.target_skills || [c.course_name];
-            });
-            // Đồ án
-            if (sem.practical_project) {
-              allInteractiveIds.push(sem.practical_project.project_title);
-              itemSkillsMap[sem.practical_project.project_title] = sem.practical_project.target_skills || [];
-            }
-            if (sem.practical_projects) {
-              sem.practical_projects.forEach((p) => {
-                allInteractiveIds.push(p.project_title);
-                itemSkillsMap[p.project_title] = p.target_skills || [];
-              });
-            }
-            // Chứng chỉ
-            (sem.certifications || []).forEach((cert) => {
-              allInteractiveIds.push(cert);
-              itemSkillsMap[cert] = [cert];
-            });
-          });
-
-          const totalItemsCount = Math.max(allInteractiveIds.length, 1);
-          const completedCount = allInteractiveIds.filter((id) => !!newCompleted[id]).length;
-
-          // 2. Điểm xuất phát chuẩn từ lộ trình hoặc chuyên ngành đang chọn
-          const baseScore =
-            state.roadmap?.readiness_score ||
-            state.roadmap?.job_readiness_percentage ||
-            state.selectedMajor?.match_percentage ||
-            45.6;
-          const remainingPotential = 100 - baseScore;
-
-          // 3. Tiến độ tăng mượt mà theo đúng tỷ lệ đầu việc của cả 3 giai đoạn
-          const addedProgress = (completedCount / totalItemsCount) * remainingPotential;
-          const calculatedScore = Math.min(100, Math.round((baseScore + addedProgress) * 10) / 10);
-
-          // 4. Thu thập toàn bộ kỹ năng đã tích lũy từ các đầu việc đã hoàn thành
-          const masteredSkillsSet = new Set<string>();
-          Object.keys(newCompleted).forEach((id) => {
-            if (newCompleted[id] && itemSkillsMap[id]) {
-              itemSkillsMap[id].forEach((s) => masteredSkillsSet.add(s.toLowerCase().trim()));
-            }
-          });
-
-          // 5. Đồng bộ ngược sang SelectedMajor và AnalysisResult
-          let updatedSelectedMajor = state.selectedMajor;
-          let updatedAnalysisResult = state.analysisResult;
-
-          if (updatedSelectedMajor) {
-            const rawMissing =
-              updatedSelectedMajor.skill_gap?.missing_skills ||
-              state.analysisResult?.skill_breakdown?.missing_skills ||
-              [];
-            const rawMastered = updatedSelectedMajor.skill_gap?.mastered_skills || [];
-
-            let newMastered: string[] = [];
-            let newMissing: string[] = [];
-
-            if (completedCount >= totalItemsCount && totalItemsCount > 0) {
-              // Khi hoàn thành 100% lộ trình: 100% kỹ năng thiếu được chuyển sang làm chủ (Missing = 0)!
-              const combinedAll = [...rawMastered, ...rawMissing];
-              newMastered = Array.from(new Set(combinedAll));
-              newMissing = [];
-            } else {
-              const progressFraction = totalItemsCount > 0 ? completedCount / totalItemsCount : 0;
-              const masteredSkillsList = Array.from(masteredSkillsSet);
-              const directCovered = rawMissing.filter((s) => {
-                const sLower = s.toLowerCase().trim();
-                for (let i = 0; i < masteredSkillsList.length; i++) {
-                  const itemSkill = masteredSkillsList[i];
-                  if (itemSkill.includes(sLower) || sLower.includes(itemSkill)) return true;
-                }
-                return false;
-              });
-
-              // Bù đắp tỷ lệ kỹ năng tương ứng với tỷ lệ phần trăm môn học đã hoàn thành
-              const minSkillsResolved = Math.round(progressFraction * rawMissing.length);
-              const extraCovered = rawMissing.slice(0, minSkillsResolved);
-              const allCoveredList = Array.from(new Set([...directCovered, ...extraCovered]));
-              const coveredMap: Record<string, boolean> = {};
-              allCoveredList.forEach((s) => { coveredMap[s] = true; });
-
-              newMastered = Array.from(new Set([...rawMastered, ...allCoveredList]));
-              newMissing = rawMissing.filter((s) => !coveredMap[s]);
-            }
-
-            // Cập nhật Radar Data đa trục tiệm cận và vượt benchmark khi hoàn thành
-            const newRadarData = (updatedSelectedMajor.radar_data || []).map((axis) => {
-              if (axis.user_score == null) return axis;
-              const progressFraction = totalItemsCount > 0 ? completedCount / totalItemsCount : 0;
-              const baseAxisScore = axis.user_score <= 4 ? 3.5 : axis.user_score;
-              const bonus = progressFraction * (axis.benchmark_score - baseAxisScore + 0.5);
-              return {
-                ...axis,
-                user_score: Math.min(10, Math.round((baseAxisScore + Math.max(0, bonus)) * 10) / 10)
-              };
-            });
-
-            updatedSelectedMajor = {
-              ...updatedSelectedMajor,
-              match_percentage: calculatedScore,
-              match_score: calculatedScore,
-              radar_data: newRadarData,
-              skill_gap: {
-                mastered_skills: newMastered,
-                developing_skills: updatedSelectedMajor.skill_gap?.developing_skills || [],
-                missing_skills: newMissing
-              }
-            };
-
-            // Cập nhật thẻ chuyên ngành trong danh sách top_matches
-            if (updatedAnalysisResult) {
-              const updatedTopMatches = (updatedAnalysisResult.top_matches || []).map((m) =>
-                m.major_id === updatedSelectedMajor?.major_id
-                  ? {
-                      ...m,
-                      match_percentage: calculatedScore,
-                      match_score: calculatedScore,
-                      radar_data: newRadarData,
-                      skill_gap: updatedSelectedMajor?.skill_gap
-                    }
-                  : m
-              );
-
-              updatedAnalysisResult = {
-                ...updatedAnalysisResult,
-                top_matches: updatedTopMatches,
-                top_recommendations: updatedTopMatches,
-                skill_breakdown: updatedSelectedMajor.skill_gap || updatedAnalysisResult.skill_breakdown,
-                radar_chart_data: newRadarData
-              };
-            }
-          }
-
-          // 6. Lưu vĩnh viễn tiến độ vào CSDL Backend
-          const studentId = state.profile?.student_id || "SV-2025001";
-          ApiService.saveRoadmapProgress(studentId, newCompleted, calculatedScore);
-          if (updatedAnalysisResult) {
-            ApiService.saveAssessment(studentId, updatedAnalysisResult);
-          }
-
-          return {
-            completedItems: newCompleted,
-            dynamicReadinessScore: calculatedScore,
-            selectedMajor: updatedSelectedMajor,
-            analysisResult: updatedAnalysisResult
-          };
-        }),
+        progressQueue = progressQueue.then(async () => {
+          if (get().profile?.student_id !== studentId) return;
+          const saved = await ApiService.saveRoadmapProgress(studentId, majorId, next);
+          if (saved || get().roadmapsByMajor[majorId] !== updated) return;
+          const current = await ApiService.getSavedRoadmap(studentId, majorId);
+          if (!current || get().profile?.student_id !== studentId || get().roadmapsByMajor[majorId] !== updated) return;
+          set((state) => ({
+            roadmapsByMajor: { ...state.roadmapsByMajor, [majorId]: current },
+            ...(state.roadmap?.target_major_id === majorId ? {
+              roadmap: current,
+              completedItems: current.completed_items ?? {},
+              dynamicReadinessScore: current.readiness_score ?? 0,
+            } : {}),
+          }));
+        }).catch(() => undefined);
+      },
 
       resetAll: () => {
         if (typeof window !== "undefined") {
@@ -376,6 +258,7 @@ export const useProfileStore = create<ProfileState>()(
       },
 
       uploadTranscriptAction: async (file: File) => {
+        const startedProfile = get().profile;
         set({ isUploading: true });
         try {
           const studentId = get().profile?.student_id;
@@ -385,11 +268,8 @@ export const useProfileStore = create<ProfileState>()(
 
           if (profileData && studentId) {
             profileData.student_id = studentId;
-            // Lưu vĩnh viễn hồ sơ vào SQLite trên Backend
-            if (!(await ApiService.saveProfile(studentId, profileData))) {
-              throw new Error("Chưa lưu được hồ sơ đã đọc. Vui lòng tải lại tệp để thử lại.");
-            }
           }
+          if (get().profile !== startedProfile) return;
 
           set({
             profile: profileData,
@@ -405,7 +285,7 @@ export const useProfileStore = create<ProfileState>()(
           });
         } catch (err) {
           console.error("uploadTranscriptAction error:", err);
-          set({ isUploading: false });
+          if (get().profile === startedProfile) set({ isUploading: false });
           throw err;
         }
       },
@@ -479,9 +359,6 @@ export const useProfileStore = create<ProfileState>()(
 
           const topMajor = enrichedMatches[0] || null;
 
-          // Lưu vĩnh viễn kết quả phân tích mới vào CSDL SQLite
-          await ApiService.saveAssessment(studentId, enrichedResult);
-
           set({
             analysisResult: enrichedResult,
             analysisStudentId: studentId,
@@ -516,7 +393,9 @@ export const useProfileStore = create<ProfileState>()(
             state.selectedMajor?.skill_gap?.missing_skills ||
             state.analysisResult?.skill_breakdown?.missing_skills ||
             [];
-          const completedCodes = (state.profile?.courses || []).map((c) => c.course_code);
+          const completedCodes = (state.profile?.courses || [])
+            .filter((course) => (course.grade_point ?? course.point_grade ?? 0) > 0)
+            .map((course) => course.course_code);
           const initialReadiness =
             state.selectedMajor?.match_percentage ??
             state.selectedMajor?.match_score;
@@ -531,19 +410,19 @@ export const useProfileStore = create<ProfileState>()(
             initial_readiness_score: initialReadiness
           });
 
-          const startingScore = res.readiness_score || res.job_readiness_percentage || initialReadiness;
+          if (get().profile !== state.profile) return;
+          const startingScore = res.readiness_score ?? res.job_readiness_percentage ?? 0;
 
           const updatedRoadmaps = {
             ...(state.roadmapsByMajor || {}),
             [targetMajorId]: res
           };
 
+          const stillSelected = get().selectedMajor?.major_id === targetMajorId;
           set({
-            roadmap: res,
             roadmapsByMajor: updatedRoadmaps,
-            dynamicReadinessScore: startingScore,
             isGeneratingRoadmap: false,
-            completedItems: res.completed_items || {}
+            ...(stillSelected ? { roadmap: res, dynamicReadinessScore: startingScore, completedItems: res.completed_items ?? {} } : {}),
           });
         } catch (err) {
           console.error("generateRoadmapAction error:", err);
@@ -552,45 +431,18 @@ export const useProfileStore = create<ProfileState>()(
         }
       },
 
-      loadSavedRoadmapAction: async (studentId: string = "SV-2025001") => {
+      loadSavedRoadmapAction: async (studentId?: string) => {
+        if (!studentId) return false;
+        const profile = get().profile;
         try {
-          const saved = await ApiService.getSavedRoadmap(studentId);
-          if (saved && saved.semesters && saved.semesters.length > 0) {
-            const state = get();
-            const currentMajorId = state.selectedMajor?.major_id;
-            const savedMajorId = saved.target_major_id || "DEVOPS_CLOUD";
-
-            const updatedRoadmaps = {
-              ...(state.roadmapsByMajor || {}),
-              [savedMajorId]: saved
-            };
-
-            // Nếu ngành đang chọn trùng với ngành của lộ trình đã lưu, hoặc chưa có roadmap
-            const shouldSetActive = !currentMajorId || currentMajorId === savedMajorId || !state.roadmap;
-
-            const currentScore =
-              saved.readiness_score ||
-              saved.job_readiness_percentage ||
-              state.selectedMajor?.match_percentage ||
-              45.6;
-
-            if (shouldSetActive) {
-              set({
-                roadmap: saved,
-                roadmapsByMajor: updatedRoadmaps,
-                dynamicReadinessScore: currentScore,
-                completedItems: saved.completed_items || {},
-                isGeneratingRoadmap: false
-              });
-            } else {
-              set({
-                roadmapsByMajor: updatedRoadmaps,
-                isGeneratingRoadmap: false
-              });
-            }
-            return true;
-          }
-          return false;
+          const roadmaps = await ApiService.getSavedRoadmaps(studentId);
+          if (!roadmaps || get().profile !== profile || profile?.student_id !== studentId) return false;
+          const byMajor = roadmapIndex(roadmaps);
+          const major = get().selectedMajor;
+          const active = major ? byMajor[major.major_id] ?? null : roadmaps[0] ?? null;
+          set({ roadmapsByMajor: byMajor, roadmap: active, completedItems: active?.completed_items ?? {},
+            dynamicReadinessScore: active?.readiness_score ?? 0 });
+          return roadmaps.length > 0;
         } catch {
           return false;
         }
@@ -622,205 +474,30 @@ export const useProfileStore = create<ProfileState>()(
         }
       },
 
-      loadAndSyncAllDataAction: async (studentId: string = "SV-2025001") => {
+      loadAndSyncAllDataAction: async (studentId?: string) => {
+        if (!studentId) return false;
+        const snapshot = get();
         try {
-          const [savedProfile, savedRoadmap, savedAssessment] = await Promise.all([
-            ApiService.getProfile(studentId),
-            ApiService.getSavedRoadmap(studentId),
-            ApiService.getSavedAssessment(studentId)
-          ]);
-
-          // 1. Phục hồi hồ sơ học tập thật từ SQLite nếu có
-          if (savedProfile && savedProfile.profile) {
-            set({
-              profile: savedProfile.profile,
-              uploadedFileName: get().profile?.student_id === studentId ? get().uploadedFileName : null
-            });
-          }
-
-          let currentRoadmap = savedRoadmap;
-          let currentAssessment = savedAssessment;
-          const currentCompleted = savedRoadmap?.completed_items || {};
-
-          // Nếu sinh viên chưa có kết quả đánh giá trên hệ thống, xóa sạch mock data cũ
-          if (!currentAssessment) {
-            set({
-              analysisResult: null,
-              analysisStudentId: null,
-              selectedMajor: null,
-              roadmap: currentRoadmap || null,
-              completedItems: currentCompleted,
-              dynamicReadinessScore: 0,
-              isAnalyzing: false,
-              isGeneratingRoadmap: false
-            });
-            return false;
-          }
-
-          if (currentAssessment && (currentAssessment.top_matches || currentAssessment.top_recommendations)) {
-            const enrichedMatches = currentAssessment.top_matches || currentAssessment.top_recommendations || [];
-
-            currentAssessment = {
-              ...currentAssessment,
-              top_matches: enrichedMatches,
-              top_recommendations: enrichedMatches
-            };
-          }
-
-          // Hòa trộn tiến độ Roadmap đã tick vào Assessment
-          if (currentAssessment && currentRoadmap) {
-            const allInteractiveIds: string[] = [];
-            const itemSkillsMap: Record<string, string[]> = {};
-
-            (currentRoadmap.semesters || []).forEach((sem) => {
-              (sem.recommended_courses || []).forEach((c) => {
-                allInteractiveIds.push(c.course_code);
-                itemSkillsMap[c.course_code] = c.target_skills || [c.course_name];
-              });
-              if (sem.practical_project) {
-                allInteractiveIds.push(sem.practical_project.project_title);
-                itemSkillsMap[sem.practical_project.project_title] = sem.practical_project.target_skills || [];
-              }
-              if (sem.practical_projects) {
-                sem.practical_projects.forEach((p) => {
-                  allInteractiveIds.push(p.project_title);
-                  itemSkillsMap[p.project_title] = p.target_skills || [];
-                });
-              }
-              (sem.certifications || []).forEach((cert) => {
-                allInteractiveIds.push(cert);
-                itemSkillsMap[cert] = [cert];
-              });
-            });
-
-            const totalItemsCount = Math.max(allInteractiveIds.length, 1);
-            const completedCount = allInteractiveIds.filter((id) => !!currentCompleted[id]).length;
-
-            const baseScore =
-              currentRoadmap.readiness_score ||
-              currentRoadmap.job_readiness_percentage ||
-              currentAssessment.top_matches?.[0]?.match_percentage ||
-              45.6;
-            const remainingPotential = 100 - baseScore;
-            const addedProgress = (completedCount / totalItemsCount) * remainingPotential;
-            const syncScore = Math.min(100, Math.round((baseScore + addedProgress) * 10) / 10);
-
-            const masteredSkillsSet = new Set<string>();
-            Object.keys(currentCompleted).forEach((id) => {
-              if (currentCompleted[id] && itemSkillsMap[id]) {
-                itemSkillsMap[id].forEach((s) => masteredSkillsSet.add(s.toLowerCase().trim()));
-              }
-            });
-
-            const targetMajorIndex = (currentAssessment.top_matches || []).findIndex(
-              (m) => m.major_id === currentRoadmap?.target_major_id
-            );
-            const matchedMajorIndex = targetMajorIndex !== -1 ? targetMajorIndex : 0;
-            const targetMajor = currentAssessment.top_matches?.[matchedMajorIndex];
-
-            let updatedTargetMajor = targetMajor;
-
-            if (targetMajor) {
-              const rawMissing = targetMajor.skill_gap?.missing_skills || [];
-              const rawMastered = targetMajor.skill_gap?.mastered_skills || [];
-
-              let finalMastered: string[] = [];
-              let finalMissing: string[] = [];
-
-              if (completedCount >= totalItemsCount && totalItemsCount > 0) {
-                finalMastered = Array.from(new Set([...rawMastered, ...rawMissing]));
-                finalMissing = [];
-              } else {
-                const progressFraction = totalItemsCount > 0 ? completedCount / totalItemsCount : 0;
-                const masteredSkillsList = Array.from(masteredSkillsSet);
-                const directCovered = rawMissing.filter((s) => {
-                  const sLower = s.toLowerCase().trim();
-                  for (let i = 0; i < masteredSkillsList.length; i++) {
-                    if (masteredSkillsList[i].includes(sLower) || sLower.includes(masteredSkillsList[i])) return true;
-                  }
-                  return false;
-                });
-                const minSkillsResolved = Math.round(progressFraction * rawMissing.length);
-                const extraCovered = rawMissing.slice(0, minSkillsResolved);
-                const allCoveredList = Array.from(new Set([...directCovered, ...extraCovered]));
-                const coveredMap: Record<string, boolean> = {};
-                allCoveredList.forEach((s) => { coveredMap[s] = true; });
-
-                finalMastered = Array.from(new Set([...rawMastered, ...allCoveredList]));
-                finalMissing = rawMissing.filter((s) => !coveredMap[s]);
-              }
-
-              const newRadarData = (targetMajor.radar_data || []).map((axis) => {
-                if (axis.user_score == null) return axis;
-                const progressFraction = totalItemsCount > 0 ? completedCount / totalItemsCount : 0;
-                const baseAxisScore = axis.user_score <= 4 ? 3.5 : axis.user_score;
-                const bonus = progressFraction * (axis.benchmark_score - baseAxisScore + 0.5);
-                return {
-                  ...axis,
-                  user_score: Math.min(10, Math.round((baseAxisScore + Math.max(0, bonus)) * 10) / 10)
-                };
-              });
-
-              updatedTargetMajor = {
-                ...targetMajor,
-                match_percentage: syncScore,
-                match_score: syncScore,
-                radar_data: newRadarData,
-                skill_gap: {
-                  mastered_skills: finalMastered,
-                  developing_skills: targetMajor.skill_gap?.developing_skills || [],
-                  missing_skills: finalMissing
-                },
-                xai_explanation: targetMajor.xai_explanation
-              };
-
-              const updatedTopMatches = (currentAssessment.top_matches || []).map((m, idx) =>
-                idx === matchedMajorIndex ? updatedTargetMajor! : m
-              );
-
-              currentAssessment = {
-                ...currentAssessment,
-                top_matches: updatedTopMatches,
-                top_recommendations: updatedTopMatches,
-                skill_breakdown: updatedTargetMajor.skill_gap || currentAssessment.skill_breakdown,
-                radar_chart_data: newRadarData
-              };
-            }
-
-            set({
-              roadmap: currentRoadmap || null,
-              analysisResult: currentAssessment || null,
-              analysisStudentId: currentAssessment ? studentId : null,
-              selectedMajor: updatedTargetMajor || currentAssessment?.top_matches?.[0] || null,
-              completedItems: currentCompleted,
-              dynamicReadinessScore: syncScore,
-              isAnalyzing: false,
-              isGeneratingRoadmap: false
-            });
-
-            // Lưu lại kết quả đồng bộ vào CSDL
-            if (currentAssessment) {
-              ApiService.saveAssessment(studentId, currentAssessment);
-            }
-            return true;
-          }
-
-          if (currentAssessment || currentRoadmap) {
-            set({
-              roadmap: currentRoadmap || null,
-              analysisResult: currentAssessment || null,
-              analysisStudentId: currentAssessment ? studentId : null,
-              selectedMajor: currentAssessment?.top_matches?.[0] || null,
-              completedItems: currentCompleted,
-              dynamicReadinessScore: currentRoadmap?.readiness_score || 0,
-              isAnalyzing: false,
-              isGeneratingRoadmap: false
-            });
-            return true;
-          }
-          return false;
-        } catch (err) {
-          console.error("loadAndSyncAllDataAction error:", err);
+          const saved = await ApiService.getUserFullState(studentId);
+          if (!saved || get().profile !== snapshot.profile || snapshot.profile?.student_id !== studentId) return false;
+          const result: CalculateMatchResponse | null = saved.assessment?.assessment ?? null;
+          const matches = result?.top_matches ?? result?.top_recommendations ?? [];
+          const roadmaps = (saved.roadmaps ?? (saved.roadmap ? [saved.roadmap] : [])) as RoadmapGenerationResponse[];
+          const byMajor = roadmapIndex(roadmaps);
+          const selected = matches.find((item) => item.career_tag_id && item.career_tag_id === snapshot.selectedMajor?.career_tag_id)
+            ?? matches[0] ?? null;
+          const active = selected ? byMajor[selected.major_id] ?? null : roadmaps[0] ?? null;
+          const survey = saved.riasec_survey;
+          const profile = saved.profile ? { ...snapshot.profile, ...saved.profile } : snapshot.profile;
+          set({ profile, riasecAnswers: survey?.answers ?? snapshot.riasecAnswers,
+            riasecScores: survey?.scores ?? snapshot.riasecScores,
+            selectedCareerTags: result?.selected_career_tags ?? snapshot.selectedCareerTags,
+            analysisResult: result ? { ...result, top_matches: matches, top_recommendations: matches } : null,
+            analysisStudentId: result ? studentId : null, selectedMajor: selected,
+            roadmap: active, roadmapsByMajor: byMajor, completedItems: active?.completed_items ?? {},
+            dynamicReadinessScore: active?.readiness_score ?? 0 });
+          return true;
+        } catch {
           return false;
         }
       }

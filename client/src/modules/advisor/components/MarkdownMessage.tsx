@@ -39,13 +39,13 @@ function collectCitations(content: string, isStreaming: boolean) {
       return [];
     }
 
-    let body = line.replace(/(`[^`]*`)|\[Nguồn\s*:\s*([^\[\]]*)\](?!\()/giu, (match, code, citation) => {
+    let body = line.replace(/(`[^`]*`)|(?:Dòng nguồn\s*:\s*)?\[(?:Dòng\s+)?Nguồn\s*:\s*([^\[\]]*)\](?!\()/giu, (match, code, citation) => {
       if (code) return match;
       addCitation(citation);
       return '';
     });
     if (isStreaming && index === allLines.length - 1) {
-      body = body.replace(/(`[^`]*`)|\[Nguồn\s*:[^\]]*$/giu, (match, code) => code ? match : '');
+      body = body.replace(/(`[^`]*`)|(?:Dòng nguồn\s*:\s*)?\[(?:Dòng\s+)?Nguồn\s*:[^\]]*$/giu, (match, code) => code ? match : '');
     }
     if (body !== line && /^(?:\s|\*\*|[-*]\s|\d+\.\s)*$/u.test(body)) return [];
     return [body === line ? line : body.trimEnd()];

@@ -154,7 +154,7 @@ export default function AdminDatabasePage() {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [offset, setOffset] = useState(0);
   const [inspectData, setInspectData] = useState<any | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; table: TableName } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; table: TableName; majorId?: string } | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
   const [actionMessage, setActionMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
@@ -302,7 +302,7 @@ export default function AdminDatabasePage() {
   const handleDeleteRecord = async () => {
     if (!deleteTarget || deleteConfirmation !== deleteTarget.id) return;
     try {
-      await ApiService.deleteAdminRecord(deleteTarget.table, deleteTarget.id);
+      await ApiService.deleteAdminRecord(deleteTarget.table, deleteTarget.id, deleteTarget.majorId);
       setActionMessage({ text: `Đã xóa thành công bản ghi ID: ${deleteTarget.id}`, type: "success" });
       setDeleteTarget(null);
       setDeleteConfirmation("");
@@ -1066,7 +1066,7 @@ export default function AdminDatabasePage() {
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
                               {activeTable !== "users" && <button
-                                onClick={() => setDeleteTarget({ id: recordPk, table: activeTable })}
+                                onClick={() => setDeleteTarget({ id: recordPk, table: activeTable, majorId: activeTable === "roadmaps" ? row.target_major_id : undefined })}
                                 className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 transition-colors"
                                 title="Xóa bản ghi"
                               >
@@ -1141,7 +1141,7 @@ export default function AdminDatabasePage() {
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Xác nhận xóa bản ghi</h3>
               <p className="text-xs text-slate-600 dark:text-slate-400">
                 Bạn có chắc chắn muốn xóa bản ghi khóa <strong>{deleteTarget.id}</strong> khỏi bảng{" "}
-                <strong>{deleteTarget.table}</strong>? Hành động này không thể hoàn tác trên CSDL SQLite.
+                <strong>{deleteTarget.table}</strong>{deleteTarget.majorId && <> cho ngành <strong>{deleteTarget.majorId}</strong></>}? Hành động này không thể hoàn tác trên CSDL SQLite.
               </p>
             </div>
             <div>

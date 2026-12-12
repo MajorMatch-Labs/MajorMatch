@@ -136,7 +136,7 @@ export default function RoadmapPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {hasRoadmapGenerated && (
+      {hasRoadmapGenerated && (
             <button
               type="button"
               disabled={isGeneratingRoadmap}
@@ -241,10 +241,18 @@ export default function RoadmapPage() {
 
       {/* 3. Hiển thị Lộ trình (Đã tạo) HOẶC Trạng thái Chưa tạo (Chờ bấm nút) */}
       {hasRoadmapGenerated ? (
-        <MilestoneTree
-          semesters={activeRoadmap.semesters}
-          targetMajor={activeMajor.major_name}
-        />
+        <>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+            <span>{activeRoadmap.curriculum_cohort_year ? `Khóa ${activeRoadmap.curriculum_cohort_year}` : "Chưa ghi khóa tuyển sinh"}</span>
+            {!activeRoadmap.curriculum_sources?.length && <span>Chưa ghi nguồn chương trình</span>}
+            {(activeRoadmap.curriculum_sources ?? []).filter((source) => source.startsWith("https://")).map((source, index) => (
+              <a key={source} href={source} target="_blank" rel="noreferrer" className="text-indigo-700 underline dark:text-indigo-300">
+                {activeRoadmap.curriculum_sources?.length === 1 ? "Nguồn chương trình VKU" : `Nguồn chương trình VKU ${index + 1}`}
+              </a>
+            ))}
+          </div>
+          <MilestoneTree semesters={activeRoadmap.semesters} targetMajor={activeMajor.major_name} />
+        </>
       ) : (
         /* Trạng thái CHƯA TẠO LỘ TRÌNH cho ngành này */
         <div className="p-8 rounded-2xl glass-panel-glow border border-indigo-200 dark:border-indigo-500/30 text-center space-y-6">

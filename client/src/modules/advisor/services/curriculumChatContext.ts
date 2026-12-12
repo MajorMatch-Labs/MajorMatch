@@ -39,28 +39,16 @@ export function isVkuProgramClarification(content: string): boolean {
 }
 
 export function getPendingCurriculumQuestion(messages: ChatContextMessage[]): string | undefined {
-  const lastMessage = messages[messages.length - 1];
-  if (!lastMessage || lastMessage.role !== "assistant" || !isVkuProgramClarification(lastMessage.content)) {
-    return undefined;
+  const parts: string[] = [];
+  for (let index = messages.length - 1; index > 0; index -= 2) {
+    const prompt = messages[index];
+    const user = messages[index - 1];
+    const asksForScope = isVkuProgramClarification(prompt.content)
+      || normalize(prompt.content).includes("hay cho minh biet khoa tuyen sinh vku");
+    if (prompt.role !== "assistant" || user.role !== "user" || !asksForScope) break;
+    if (user.content.trim()) parts.unshift(user.content.trim());
   }
-
-  let initialClarificationIndex = -1;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (message.role === "assistant" && normalize(message.content).includes("de tra dung ctdt")) {
-      initialClarificationIndex = index;
-      break;
-    }
-  }
-  if (initialClarificationIndex < 0) return undefined;
-
-  for (let index = initialClarificationIndex - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (message.role === "user" && message.content.trim()) {
-      return message.content.trim().slice(0, 1200);
-    }
-  }
-  return undefined;
+  return parts.length ? parts.join("\n").slice(0, 1200) : undefined;
 }
 
 export function getSelectedVkuProgramSlug(messages: ChatContextMessage[]): string | undefined {

@@ -13,7 +13,7 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock('@/services/api', () => ({ ApiService: {
   getChatHistory: mock.history, getChatSessions: mock.sessions,
-  checkHealth: mock.health, saveChatMessage: mock.save,
+  checkHealth: mock.health, saveChatMessage: mock.save, sessionHeaders: () => ({}),
 } }));
 vi.mock('@/modules/advisor/services/sseStreamController', () => ({
   SseStreamController: class {
@@ -59,7 +59,7 @@ describe('Advisor conversation ownership', () => {
       `Dòng nguồn: VKU | CNTT | Khóa 2023 | ${filename} | ${locator}`,
       `AI2014 là Học sâu. [Nguồn: ${citation}]`,
       'Tài liệu chưa nêu học phần tiên quyết.',
-      `[Nguồn: ${citation}]`,
+      `Dòng nguồn: [Dòng nguồn: ${citation}]`,
     ].join('\n')));
     expect(screen.getByText('AI2014 là Học sâu.')).toBeTruthy();
     expect(screen.queryByText('Nguồn', { exact: true })).toBeNull();

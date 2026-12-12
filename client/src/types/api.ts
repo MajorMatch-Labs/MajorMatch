@@ -202,7 +202,8 @@ export interface RoadmapGenerationResponse {
   curriculum_sources?: string[];
   target_major: string;
   target_major_id?: string;
-  readiness_score: number;
+  readiness_score: number | null;
+  initial_readiness_score?: number | null;
   job_readiness_percentage?: number;
   semesters: PhaseMilestone[];
   phases?: PhaseMilestone[];

@@ -16,6 +16,23 @@ import { isRecommendationSnapshotCurrent } from "@/modules/analytics/utils/recom
 const API_BASE_URL = typeof window !== "undefined" ? "" : (process.env.NEXT_PUBLIC_API_URL || "");
 
 export class ApiService {
+  static sessionHeaders(): HeadersInit {
+    const token = typeof window !== "undefined" ? localStorage.getItem("majormatch_auth_token") : null;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
+
+  private static studentFetch(url: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    new Headers(this.sessionHeaders()).forEach((value, key) => headers.set(key, value));
+    return fetch(url, { ...init, headers });
+  }
+
+  static revokeStudentSession(token: string): Promise<Response> {
+    return fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}` }, keepalive: true,
+    });
+  }
+
   private static adminHeaders(): HeadersInit {
     const token = typeof window !== "undefined" ? localStorage.getItem("majormatch_auth_token") : null;
     if (!token) throw new Error("Vui lòng đăng nhập bằng tài khoản quản trị.");
@@ -73,7 +90,7 @@ export class ApiService {
       formData.append("student_id", studentId);
     }
 
-    const res = await fetch(`${API_BASE_URL}/api/v1/profile/upload-transcript`, {
+    const res = await this.studentFetch(`${API_BASE_URL}/api/v1/profile/upload-transcript`, {
       method: "POST",
       body: formData,
       signal: AbortSignal.timeout(120000)
@@ -101,7 +118,7 @@ export class ApiService {
    */
   static async saveProfile(studentId: string, profileData: any): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/profile/${encodeURIComponent(studentId)}`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/profile/${encodeURIComponent(studentId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(profileData),
@@ -120,7 +137,7 @@ export class ApiService {
    */
   static async getProfile(studentId: string): Promise<any | null> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/profile/${encodeURIComponent(studentId)}`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/profile/${encodeURIComponent(studentId)}`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(6000)
@@ -139,11 +156,11 @@ export class ApiService {
   static async calculateMatch(
     requestPayload: CalculateMatchRequest
   ): Promise<CalculateMatchResponse> {
-    const res = await fetch(`${API_BASE_URL}/api/v1/assessment/calculate-match`, {
+    const res = await this.studentFetch(`${API_BASE_URL}/api/v1/assessment/calculate-match`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(requestPayload),
-      signal: AbortSignal.timeout(120000)
+      signal: AbortSignal.timeout(295000)
     });
 
     if (!res.ok) {
@@ -169,7 +186,7 @@ export class ApiService {
    */
   static async getSavedAssessment(studentId: string = "SV-2025001"): Promise<CalculateMatchResponse | null> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/assessment/${encodeURIComponent(studentId)}`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/assessment/${encodeURIComponent(studentId)}`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(6000)
@@ -196,7 +213,7 @@ export class ApiService {
     assessmentData: any
   ): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/assessment/${encodeURIComponent(studentId)}`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/assessment/${encodeURIComponent(studentId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(assessmentData),
@@ -237,11 +254,11 @@ export class ApiService {
   static async generateRoadmap(
     payload: RoadmapGenerationRequest
   ): Promise<RoadmapGenerationResponse> {
-    const res = await fetch(`${API_BASE_URL}/api/v1/roadmap/generate`, {
+    const res = await this.studentFetch(`${API_BASE_URL}/api/v1/roadmap/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(35000)
+      signal: AbortSignal.timeout(140000)
     });
 
     if (!res.ok) {
@@ -249,8 +266,11 @@ export class ApiService {
       throw new Error(`Sinh lộ trình học tập thất bại (HTTP ${res.status}): ${errorText}`);
     }
 
-    const data: any = await res.json();
-    const readiness = data.job_readiness_percentage ?? data.readiness_score ?? 72.5;
+    return this.normalizeRoadmap(await res.json(), payload);
+  }
+
+  private static normalizeRoadmap(data: any, payload?: RoadmapGenerationRequest): RoadmapGenerationResponse {
+    const readiness = data.job_readiness_percentage ?? data.readiness_score ?? null;
     const rawList = data.phases || data.semesters || [];
     const phases = rawList.map((item: any, idx: number) => {
       const phaseNum = item.phase_number || item.semester_number || (idx + 1);
@@ -272,10 +292,14 @@ export class ApiService {
 
     return {
       status: "success",
-      student_id: data.student_id || payload.student_id,
+      student_id: data.student_id || payload?.student_id,
       target_major: data.target_major,
-      target_major_id: data.target_major_id || payload.target_major_id,
+      target_major_id: data.target_major_id || payload?.target_major_id,
+      curriculum_cohort_year: data.curriculum_cohort_year ?? undefined,
+      curriculum_sources: data.curriculum_sources ?? [],
+      job_readiness_percentage: readiness ?? undefined,
       readiness_score: readiness,
+      initial_readiness_score: data.initial_readiness_score ?? readiness,
       total_milestones: phases.length,
       semesters: phases,
       phases,
@@ -287,9 +311,19 @@ export class ApiService {
    * Truy vấn CSDL thật lấy lộ trình đã lưu của sinh viên
    * Endpoint: GET /api/v1/roadmap/{student_id}
    */
-  static async getSavedRoadmap(studentId: string = "SV-2025001"): Promise<RoadmapGenerationResponse | null> {
+  static async getSavedRoadmaps(studentId: string): Promise<RoadmapGenerationResponse[] | null> {
+    const res = await this.studentFetch(`${API_BASE_URL}/api/v1/roadmaps/${encodeURIComponent(studentId)}`, {
+      signal: AbortSignal.timeout(6000), cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const { roadmaps } = await res.json();
+    return Array.isArray(roadmaps) ? roadmaps.map((roadmap) => this.normalizeRoadmap(roadmap)) : null;
+  }
+
+  static async getSavedRoadmap(studentId: string = "SV-2025001", majorId?: string): Promise<RoadmapGenerationResponse | null> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/roadmap/${encodeURIComponent(studentId)}`, {
+      const query = majorId ? `?major_id=${encodeURIComponent(majorId)}` : "";
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/roadmap/${encodeURIComponent(studentId)}${query}`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(6000)
@@ -297,37 +331,7 @@ export class ApiService {
 
       if (!res.ok) return null;
 
-      const data: any = await res.json();
-      const rawList = data.phases || data.semesters || [];
-      const phases = rawList.map((item: any, idx: number) => {
-        const phaseNum = item.phase_number || item.semester_number || (idx + 1);
-        const cleanTitle = (item.phase_title || item.semester_title || item.semester_name || `Giai đoạn ${phaseNum}`)
-          .replace(/Học kỳ \d+:?/gi, `Giai đoạn ${phaseNum}:`)
-          .replace(/Kỳ \d+:?/gi, `Giai đoạn ${phaseNum}:`);
-
-        return {
-          phase_number: phaseNum,
-          phase_title: cleanTitle,
-          semester_name: cleanTitle,
-          target_focus: item.target_focus || "Phát triển năng lực chuyên môn và đồ án thực chiến",
-          milestone_skills: item.milestone_skills || [],
-          recommended_courses: item.recommended_courses || [],
-          certifications: item.certifications || [],
-          practical_projects: item.practical_projects || (item.practical_project ? [item.practical_project] : [])
-        };
-      });
-
-      return {
-        status: "success",
-        student_id: data.student_id,
-        target_major: data.target_major,
-        target_major_id: data.target_major_id,
-        readiness_score: data.readiness_score || data.job_readiness_percentage || 70,
-        total_milestones: phases.length,
-        semesters: phases,
-        phases,
-        completed_items: data.completed_items || {}
-      };
+      return this.normalizeRoadmap(await res.json());
     } catch {
       return null;
     }
@@ -338,18 +342,17 @@ export class ApiService {
    * Endpoint: POST /api/v1/roadmap/{student_id}/progress
    */
   static async saveRoadmapProgress(
-    studentId: string = "SV-2025001",
+    studentId: string,
+    majorId: string,
     completedItems: Record<string, boolean>,
-    readinessScore: number
   ): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/roadmap/${encodeURIComponent(studentId)}/progress`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/roadmap/${encodeURIComponent(studentId)}/progress`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          student_id: studentId,
+          target_major_id: majorId,
           completed_items: completedItems,
-          readiness_score: readinessScore
         }),
         signal: AbortSignal.timeout(5000)
       });
@@ -372,7 +375,7 @@ export class ApiService {
     skillsContext?: { mastered?: string[]; missing?: string[] }
   ) {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/chat/stream`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/chat/stream`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -445,7 +448,7 @@ export class ApiService {
       const url = sessionId
         ? `${API_BASE_URL}/api/v1/chat/history/${encodeURIComponent(studentId)}?session_id=${encodeURIComponent(sessionId)}`
         : `${API_BASE_URL}/api/v1/chat/history/${encodeURIComponent(studentId)}`;
-      const res = await fetch(url, {
+      const res = await this.studentFetch(url, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(5000)
@@ -473,7 +476,7 @@ export class ApiService {
     sessionId: string = "default"
   ): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/chat/history/${encodeURIComponent(studentId)}`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/chat/history/${encodeURIComponent(studentId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role, content, session_id: sessionId }),
@@ -491,7 +494,7 @@ export class ApiService {
    */
   static async getChatSessions(studentId: string = "SV-2025001"): Promise<any[]> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/chat/sessions/${encodeURIComponent(studentId)}`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/chat/sessions/${encodeURIComponent(studentId)}`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(5000)
@@ -571,8 +574,9 @@ export class ApiService {
    * Xóa một bản ghi cụ thể theo khóa chính
    * Endpoint: DELETE /api/v1/admin/table/{table_name}/{record_id}
    */
-  static async deleteAdminRecord(tableName: string, recordId: string): Promise<boolean> {
-    const res = await fetch(`${API_BASE_URL}/api/v1/admin/table/${encodeURIComponent(tableName)}/${encodeURIComponent(recordId)}`, {
+  static async deleteAdminRecord(tableName: string, recordId: string, majorId?: string): Promise<boolean> {
+    const query = majorId ? `?major_id=${encodeURIComponent(majorId)}` : "";
+    const res = await fetch(`${API_BASE_URL}/api/v1/admin/table/${encodeURIComponent(tableName)}/${encodeURIComponent(recordId)}${query}`, {
       method: "DELETE",
       headers: this.adminHeaders(),
       signal: AbortSignal.timeout(8000)
@@ -592,7 +596,7 @@ export class ApiService {
     dominantCode: string = "I"
   ): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/survey/riasec`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/survey/riasec`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -616,7 +620,7 @@ export class ApiService {
    */
   static async getRiasecSurvey(studentId: string = "SV-2025001"): Promise<any | null> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/survey/riasec/${encodeURIComponent(studentId)}`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/survey/riasec/${encodeURIComponent(studentId)}`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(6000)
@@ -690,7 +694,7 @@ export class ApiService {
    */
   static async getUserFullState(studentId: string = "SV-2025001"): Promise<any | null> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/user/${encodeURIComponent(studentId)}/full-state`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/user/${encodeURIComponent(studentId)}/full-state`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(8000)
@@ -756,17 +760,12 @@ export class ApiService {
    * Endpoint: GET /api/v1/auth/me/{student_id}
    */
   static async getMe(studentId: string): Promise<any | null> {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/auth/me/${encodeURIComponent(studentId)}`, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(6000)
-      });
-      if (!res.ok) return null;
-      return await res.json();
-    } catch {
-      return null;
-    }
+    const res = await this.studentFetch(`${API_BASE_URL}/api/v1/auth/me/${encodeURIComponent(studentId)}`, {
+      cache: "no-store", signal: AbortSignal.timeout(6000),
+    });
+    if ([401, 403, 404].includes(res.status)) return null;
+    if (!res.ok) throw new Error("Chưa kiểm tra được phiên đăng nhập.");
+    return await res.json();
   }
 
   /**
@@ -784,7 +783,7 @@ export class ApiService {
     }
   ): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/user/${encodeURIComponent(studentId)}/profile`, {
+      const res = await this.studentFetch(`${API_BASE_URL}/api/v1/user/${encodeURIComponent(studentId)}/profile`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
