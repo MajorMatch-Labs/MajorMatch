@@ -123,6 +123,9 @@ export const MilestoneTree: React.FC<MilestoneTreeProps> = ({ semesters, targetM
                         type="course"
                         title={course.course_name}
                         subtitle={course.course_code}
+                        credits={course.credits}
+                        sourceUrl={course.source_url}
+                        sourceLocator={course.source_locator}
                         skills={course.target_skills}
                         rationale={course.rationale}
                       />

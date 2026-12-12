@@ -10,6 +10,8 @@ interface InteractiveTaskProps {
   title: string;
   subtitle?: string;
   credits?: number;
+  sourceUrl?: string;
+  sourceLocator?: string;
   skills?: string[];
   rationale?: string;
 }
@@ -20,6 +22,8 @@ export const InteractiveTask: React.FC<InteractiveTaskProps> = ({
   title,
   subtitle,
   credits,
+  sourceUrl,
+  sourceLocator,
   skills,
   rationale
 }) => {
@@ -82,6 +86,18 @@ export const InteractiveTask: React.FC<InteractiveTaskProps> = ({
         {rationale && (
           <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
             {rationale}
+          </p>
+        )}
+
+        {type === "course" && (credits != null || sourceUrl?.startsWith("https://")) && (
+          <p className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-slate-600 dark:text-slate-400">
+            {credits != null && <span>{credits} tín chỉ</span>}
+            {sourceUrl?.startsWith("https://") && (
+              <a href={sourceUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}
+                 className="text-indigo-700 underline dark:text-indigo-300">
+                Nguồn VKU{sourceLocator ? ` · ${sourceLocator}` : ""}
+              </a>
+            )}
           </p>
         )}
 

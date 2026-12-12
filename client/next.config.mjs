@@ -2,6 +2,7 @@
 const nextConfig = {
   output: 'standalone',
   reactStrictMode: true,
+  experimental: { proxyTimeout: 295_000 },
   images: {
     unoptimized: true,
   },

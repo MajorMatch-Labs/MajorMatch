@@ -160,6 +160,9 @@ export interface RecommendedCourse {
   course_name: string;
   credits: number;
   rationale: string;
+  source_url?: string;
+  source_locator?: string;
+  prerequisites_satisfied?: boolean | null;
   target_skills?: string[];
   completed?: boolean;
 }
