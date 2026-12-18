@@ -97,6 +97,7 @@ def train(
     min_free_vram_gib: float,
     save_steps: int,
     resume_from_checkpoint: Path | None,
+    weights_dir: Path | None = None,
 ) -> Path:
     train_path = data_dir / "train.jsonl"
     validation_path = data_dir / "validation.jsonl"
@@ -132,8 +133,8 @@ def train(
 
     tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision, use_fast=True)
     model = AutoModelForCausalLM.from_pretrained(
-        model_name,
-        revision=revision,
+        str(weights_dir) if weights_dir else model_name,
+        revision=None if weights_dir else revision,
         quantization_config=BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
@@ -198,6 +199,7 @@ def train(
     trainer = StandardForwardSFTTrainer(
         model=model,
         args=args,
+        processing_class=tokenizer,
         train_dataset=train_dataset,
         eval_dataset=eval_dataset,
         peft_config=peft_config,
@@ -216,6 +218,7 @@ def train(
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "base_model": model_name,
         "base_revision": model_revision,
+        "local_weights_dir": str(weights_dir) if weights_dir else None,
         "tokenizer_revision": tokenizer_revision,
         "dataset_sha256": dataset_manifest["dataset_sha256"],
         "prepared_split_sha256s": {
@@ -265,6 +268,7 @@ def main() -> None:
     parser.add_argument("--min-free-vram-gib", type=float, default=5.5)
     parser.add_argument("--save-steps", type=int, default=25)
     parser.add_argument("--resume-from-checkpoint", type=Path)
+    parser.add_argument("--weights-dir", type=Path, help="Local original weights matching --model and --revision.")
     args = parser.parse_args()
     if args.max_length < 128 or args.max_length > 2048:
         parser.error("--max-length must be between 128 and 2048 for this 8 GB VRAM profile.")
@@ -284,6 +288,7 @@ def main() -> None:
         args.min_free_vram_gib,
         args.save_steps,
         args.resume_from_checkpoint,
+        args.weights_dir,
     )
     print(f"QLoRA adapter and run manifest saved at {output_dir}.")
 

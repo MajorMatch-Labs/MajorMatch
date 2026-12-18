@@ -1,5 +1,7 @@
 # TÀI LIỆU AN TOÀN VÀ KIẾN TRÚC MẠNG (SECURITY & NETWORK SPECIFICATION)
 
+Bản mã hiện tại dùng [phiên Bearer và kiểm quyền sở hữu tại Gateway](../04-operations/STUDENT_ACCESS_GATEWAY_LOG.md). [Luồng hệ thống](MAJORMATCH_SYSTEM_FLOW.md) phân biệt đường một máy với tuyến qua EC2 và Joy 3.
+
 ## TÊN DỰ ÁN: MAJORMATCH
 ### Chiến lược Bảo mật Zero-Trust, Phân vùng Mạng Hybrid Cloud và Phòng thủ Chiều sâu
 **Mã tài liệu:** MM-DOC-02-SEC  

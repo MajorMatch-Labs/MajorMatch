@@ -50,6 +50,7 @@ interface ProfileState {
 
   // Actions đồng bộ
   setProfile: (profile: ProfileData, fileName: string) => void;
+  updateProfileDetails: (details: Partial<Pick<ProfileData, "full_name">>) => void;
   setUploading: (val: boolean) => void;
   setRiasecScore: (group: string, score: number) => void;
   setRiasecAnswers: (answers: Record<number, number>) => void;
@@ -102,6 +103,9 @@ export const useProfileStore = create<ProfileState>()(
 
       setHasHydrated: (hasHydrated) => set({ hasHydrated }),
       setProfile: (profile, fileName) => set({ profile, uploadedFileName: fileName, analysisResult: null, analysisStudentId: null, selectedMajor: null, roadmap: null, roadmapsByMajor: {}, completedItems: {}, dynamicReadinessScore: 0 }),
+      updateProfileDetails: (details) => set((state) => ({
+        profile: state.profile ? { ...state.profile, ...details } : state.profile,
+      })),
       setUploading: (isUploading) => set({ isUploading }),
 
       setRiasecScore: (group, score) =>

@@ -1,5 +1,13 @@
 # LƯỢC ĐỒ CƠ SỞ DỮ LIỆU VÀ LƯU TRỮ PHÂN TÁN (DATABASE & VECTOR SCHEMA)
 
+## Lưu trữ trong bản hiện tại
+
+- SQLite Gateway là nguồn trạng thái nghiệp vụ của web. Bảng roadmaps dùng khóa (student_id, target_major_id) và lưu khóa tuyển sinh, nguồn, loại căn cứ và tiến độ. Gateway tạo ngữ cảnh chat từ dữ liệu đã lưu trước khi gọi HPC.
+- student_sessions lưu băm token và thời điểm hết hạn. Tác vụ bất đồng bộ lưu trạng thái, chủ sở hữu và payload tạm trong Gateway. SQS chỉ mang ID job.
+- HPC dùng vku_curriculum_documents_v1 cho đoạn tài liệu chat và vku_official_curricula_v1 cho học phần đã chuẩn hóa dùng trong lộ trình. Zustand giữ trạng thái giao diện.
+
+Tên collection ở phần thiết kế cũ bên dưới phục vụ đối chiếu lịch sử. Xem [DDL Gateway](../../backend-hpc/cloud_gateway.py) và [luồng hiện tại](../02-architecture/MAJORMATCH_SYSTEM_FLOW.md).
+
 ## TÊN DỰ ÁN: MAJORMATCH
 ### Thiết kế Lược đồ Dữ liệu Đa tầng (Polyglot Persistence): Edge SQLite, Local ChromaDB và Client State
 **Mã tài liệu:** MM-DOC-03-DB  

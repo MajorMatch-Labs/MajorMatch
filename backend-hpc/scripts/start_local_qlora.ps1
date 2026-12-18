@@ -2,6 +2,7 @@ param(
     [int]$FrontendPort = 3000,
     [int]$HpcPort = 8017,
     [int]$GatewayPort = 18087,
+    [int]$OllamaPort = 11436,
     [string]$RunId = '20261210T222659Z'
 )
 
@@ -15,8 +16,10 @@ New-Item -ItemType Directory -Path $logs -Force | Out-Null
 $env:MAJORMATCH_QLORA_BASE = Join-Path $run 'base-a09a354'
 $env:MAJORMATCH_QLORA_ADAPTER = Join-Path $run 'adapter'
 $env:MAJORMATCH_QLORA_PYTHON = (Resolve-Path (Join-Path $backend '.venv-qlora/Scripts/python.exe')).Path
-$env:OLLAMA_HOST = '127.0.0.1:11435'
-$env:OLLAMA_BASE_URL = 'http://127.0.0.1:11435'
+$env:OLLAMA_HOST = "127.0.0.1:$OllamaPort"
+$env:OLLAMA_BASE_URL = "http://127.0.0.1:$OllamaPort"
+$env:MAJORMATCH_VKU_OLLAMA_MODEL = 'majormatch-vku:q4_k_m'
+$env:MAJORMATCH_VKU_OLLAMA_MODEL_V2 = 'majormatch-vku:v2-q4_k_m'
 $env:OLLAMA_MODELS = Join-Path $env:USERPROFILE '.ollama/models'
 $env:OLLAMA_NO_CLOUD = '1'
 $env:OLLAMA_NOPRUNE = '1'
@@ -53,8 +56,21 @@ function Start-LocalService($Name, $Executable, $Arguments, $Directory, $Probe) 
     throw "$Name did not start. See $(Join-Path $logs "$Name.err.log")."
 }
 
+function Test-LocalService($Probe) {
+    try {
+        Invoke-WebRequest -Uri $Probe -TimeoutSec 3 -UseBasicParsing | Out-Null
+        return $true
+    } catch {
+        return $false
+    }
+}
+
 try {
-    Start-LocalService 'ollama' $ollama 'serve' $backend "$env:OLLAMA_BASE_URL/api/tags"
+    if (Test-LocalService "$env:OLLAMA_BASE_URL/api/tags") {
+        Write-Output "ollama ready (reusing $env:OLLAMA_BASE_URL)"
+    } else {
+        Start-LocalService 'ollama' $ollama 'serve' $backend "$env:OLLAMA_BASE_URL/api/tags"
+    }
     Start-LocalService 'hpc' $python "-X utf8 -m uvicorn main:app --host 127.0.0.1 --port $HpcPort" $backend "$env:HPC_BASE_URL/api/v1/health"
     Start-LocalService 'gateway' $python "-X utf8 -m uvicorn cloud_gateway:app --host 127.0.0.1 --port $GatewayPort" $backend "$env:NEXT_PUBLIC_API_URL/api/v1/health"
     Start-LocalService 'client' $node "`"$next`" dev --hostname 127.0.0.1 --port $FrontendPort" $client "http://127.0.0.1:$FrontendPort/api/v1/health"

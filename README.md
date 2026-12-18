@@ -1,5 +1,7 @@
 # MajorMatch
 
+**Tài liệu phiên bản hiện tại:** [Mục lục docs và lệnh chạy local](docs/README.md) · [Luồng hệ thống](docs/02-architecture/MAJORMATCH_SYSTEM_FLOW.md) · [Báo cáo ba model](backend-hpc/docs/VKU_QLORA_V2_LOCAL_RESULTS.md).
+
 > **Hệ thống phân tích kỹ năng và định hướng học tập thông minh cho học sinh, sinh viên theo kiến trúc Hybrid Cloud Multi-tier & Web 2.0.**
 
 [![Architecture](https://img.shields.io/badge/Architecture-Hybrid%20Cloud-blue.svg)](docs/02-architecture/ARCHITECTURE.md)
@@ -92,7 +94,6 @@ Khi máy HPC chưa bật dịch vụ hoặc vừa khởi động lại, từ má
 ```powershell
 # 1. SSH vào máy tính Legion qua Tailscale
 ssh Lenovo@100.123.107.114
-# Nhập 'yes' nếu hỏi fingerprint. Mật khẩu: 160205
 
 # 2. Bật dịch vụ Ollama (GPU RTX 4060) nếu chưa chạy
 ollama serve
@@ -111,7 +112,6 @@ Thiết bị Joy 3 đóng vai trò cổng biên giám sát và in log mọi requ
 ```bash
 # 1. SSH vào Joy 3 qua mạng Tailscale
 ssh -p 8022 root@100.71.182.24
-# Mật khẩu: 123456
 
 # 2. Đăng nhập môi trường Ubuntu proot
 proot-distro login ubuntu

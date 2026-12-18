@@ -15,6 +15,7 @@ from schemas import ChatModelStatus
 
 WORKER = Path(__file__).resolve().parent / "scripts" / "run_vku_chat.py"
 VKU_OLLAMA_MODEL = os.getenv("MAJORMATCH_VKU_OLLAMA_MODEL", "").strip()
+VKU_OLLAMA_MODEL_V2 = os.getenv("MAJORMATCH_VKU_OLLAMA_MODEL_V2", "").strip()
 ToolDecision = Literal["A", "B", "C"]
 
 
@@ -106,6 +107,8 @@ async def model_catalog() -> list[ChatModelStatus]:
         models.append(ChatModelStatus(id="qwen-vku-qlora", available=available(VKU_OLLAMA_MODEL)))
     elif qlora_command():
         models.append(ChatModelStatus(id="qwen-vku-qlora", available=True))
+    if VKU_OLLAMA_MODEL_V2:
+        models.append(ChatModelStatus(id="qwen-vku-qlora-v2", available=available(VKU_OLLAMA_MODEL_V2)))
     return models
 
 
@@ -144,28 +147,38 @@ async def start_qlora(command: list[str]) -> AsyncIterator[QloraWorker]:
             await asyncio.shield(process.wait())
 
 
-async def release_ollama_models() -> None:
-    """Release model runners retained between requests by the local Ollama instance."""
+async def release_ollama_models(keep_model: str | None = None) -> None:
+    """Release Ollama model runners except the selected generator, if any."""
     from ollama_embeddings import OLLAMA_EMBEDDING_MODEL
 
-    # Ollama may be offline while the fine-tune runtime can still answer.
+    known_models = {OLLAMA_MODEL, OLLAMA_EMBEDDING_MODEL}
+    if VKU_OLLAMA_MODEL:
+        known_models.add(VKU_OLLAMA_MODEL)
+
+    def aliases(model: str) -> set[str]:
+        return {model, model if ":" in model.rsplit("/", 1)[-1] else f"{model}:latest"}
+
+    keep_names = aliases(keep_model) if keep_model else set()
+    known_names = set().union(*(aliases(model) for model in known_models))
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=1.0)) as client:
             response = await client.get(f"{OLLAMA_BASE_URL}/api/ps")
             response.raise_for_status()
             for runner in response.json().get("models", []):
                 name = runner.get("name", "")
-                if name in {OLLAMA_MODEL, f"{OLLAMA_MODEL}:latest"}:
-                    result = await client.post(
-                        f"{OLLAMA_BASE_URL}/api/generate", json={"model": name, "keep_alive": 0},
-                    )
-                    result.raise_for_status()
-                elif name in {OLLAMA_EMBEDDING_MODEL, f"{OLLAMA_EMBEDDING_MODEL}:latest"}:
+                if name not in known_names or name in keep_names:
+                    continue
+                if name in aliases(OLLAMA_EMBEDDING_MODEL):
                     result = await client.post(
                         f"{OLLAMA_BASE_URL}/api/embed",
                         json={"model": name, "input": "", "keep_alive": 0},
                     )
+                else:
+                    result = await client.post(
+                        f"{OLLAMA_BASE_URL}/api/generate", json={"model": name, "keep_alive": 0},
+                    )
                     result.raise_for_status()
+                result.raise_for_status()
     except httpx.ConnectError:
         return
 

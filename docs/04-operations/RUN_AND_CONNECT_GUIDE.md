@@ -1,4 +1,8 @@
 # HƯỚNG DẪN KẾT NỐI, KHỞI CHẠY VÀ THEO DÕI LOG HỆ THỐNG MAJORMATCH
+
+## Chạy local trên một máy
+
+Dùng [launcher Windows và các cổng đã thử](../README.md#chạy-nhanh-trên-windows). Chat có ba lựa chọn khi Ollama đã có đủ tag. Đường local không cần SSH, Joy 3 hay AWS. Kiểm tra theo thứ tự app → Gateway → HPC → Ollama. Các bước còn lại trong tài liệu dành cho đường triển khai nhiều node.
 ====================================================================
 > **Dự án**: MajorMatch - Hệ thống Cố vấn Học tập & Định hướng Chuyên ngành dựa trên AI Đa tầng  
 > **Cập nhật gần nhất**: 15/10/2026  
@@ -62,7 +66,6 @@ Mở màn hình Joy 3 (Termux / Ubuntu) hoặc SSH từ máy tính cá nhân san
 #### 1. Lệnh SSH từ máy tính vào Joy 3 (Nếu không gõ trực tiếp trên máy Joy 3):
 ```powershell
 ssh -p 8022 root@100.71.182.24
-# Nhập mật khẩu: 123456
 ```
 
 #### 2. Đăng nhập vào môi trường Ubuntu (Nếu vừa mở Termux):

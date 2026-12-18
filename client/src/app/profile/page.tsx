@@ -45,11 +45,11 @@ const RIASEC_LABELS: Record<string, { label: string; desc: string; color: string
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { profile, dynamicReadinessScore, selectedMajor, setSelectedMajor } = useProfileStore();
-  const { user } = useAuthStore();
+  const { profile, dynamicReadinessScore, selectedMajor, setSelectedMajor, updateProfileDetails } = useProfileStore();
+  const { user, updateUserDetails } = useAuthStore();
 
   // (1) Mỗi sinh viên chỉ có thể xem hồ sơ cá nhân mình
-  const activeStudentId = user?.studentId || profile?.student_id || "23IT196";
+  const activeStudentId = user?.studentId || profile?.student_id || "";
 
   const [userState, setUserState] = useState<any | null>(null);
   const [chatSessions, setChatSessions] = useState<any[]>([]);
@@ -66,6 +66,7 @@ export default function ProfilePage() {
 
   // Nạp toàn bộ trạng thái cá nhân hóa từ CSDL thật
   const fetchUserData = async (id: string) => {
+    if (!id) return;
     setIsRefreshing(true);
     try {
       const [fullState, sessions] = await Promise.all([
@@ -186,6 +187,8 @@ export default function ProfilePage() {
 
       if (success) {
         setSaveSuccessMsg("Đã lưu thông tin vào CSDL thành công!");
+        updateUserDetails({ name: editFullName.trim() });
+        updateProfileDetails({ full_name: editFullName.trim() });
         // Cập nhật lại userState cục bộ
         setUserState((prev: any) => ({
           ...prev,

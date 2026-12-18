@@ -128,8 +128,10 @@ class MajorMatchRankItem(BaseModel):
     rank: int = Field(..., ge=1, description="Thứ hạng xếp loại")
     description: Optional[str] = Field(None, description="Giải thích do mô hình AI tạo")
     recommendation_scope_note: Optional[str] = Field(None, description="Giới hạn của ánh xạ lĩnh vực đến ngành trong cấu hình")
+    recommendation_scope_note_en: Optional[str] = Field(None, description="Bản dịch tiếng Anh của ghi chú giới hạn")
     recommendation_source: Optional[str] = Field(None, description="Nguồn gợi ý")
     benchmark_source: Optional[str] = Field(None, description="Nguồn cấu hình chuẩn ngành")
+    benchmark_source_en: Optional[str] = Field(None, description="Bản dịch tiếng Anh của nguồn cấu hình chuẩn ngành")
     required_skills: List[str] = Field(default_factory=list, description="Kỹ năng theo cấu hình tham chiếu ngành")
     profile_unmatched_skills: Optional[List[str]] = Field(None, description="Kỹ năng chưa tìm thấy trong hồ sơ; null khi không có minh chứng học thuật")
     radar_data: Optional[List[RadarAxisItem]] = None
@@ -214,6 +216,7 @@ class RoadmapGenerationResponse(BaseModel):
     student_id: Optional[str] = Field(None, description="Mã số sinh viên sở hữu lộ trình")
     curriculum_cohort_year: Optional[int] = None
     curriculum_sources: List[str] = Field(default_factory=list)
+    roadmap_basis: Literal["vku_curriculum", "general_career", "unknown"] = "unknown"
     target_major: str = Field(..., description="Tên chuyên ngành mục tiêu")
     target_major_id: Optional[str] = None
     job_readiness_percentage: Optional[float] = Field(None, ge=0.0, le=100.0, description="Không có điểm giả khi chưa được tính")
@@ -242,7 +245,7 @@ class ChatContext(BaseModel):
     missing_skills: Optional[List[str]] = None
 
 
-ChatModelId = Literal["qwen-base", "qwen-vku-qlora"]
+ChatModelId = Literal["qwen-base", "qwen-vku-qlora", "qwen-vku-qlora-v2"]
 
 
 class ChatModelStatus(BaseModel):
@@ -366,8 +369,8 @@ class UserFullStateResponse(BaseModel):
 class UserRegisterRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    student_id: str = Field(..., description="Mã số sinh viên", example="23IT196")
-    email: str = Field(..., description="Địa chỉ email", example="nhatdl.23it@vku.udn.vn")
+    student_id: str = Field(..., description="Mã số sinh viên", example="23IT999")
+    email: str = Field(..., description="Địa chỉ email", example="student@example.org")
     password: str = Field(..., min_length=6, description="Mật khẩu bảo mật", example="matkhau123")
     full_name: str = Field(..., description="Họ và tên sinh viên", example="Đặng Long Nhật")
     university: str = Field("Trường Đại học CNTT & TT Việt - Hàn (VKU)", description="Tên trường đại học")
@@ -378,7 +381,7 @@ class UserRegisterRequest(BaseModel):
 class UserLoginRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    identifier: str = Field(..., description="Mã số sinh viên hoặc Email", example="23IT196")
+    identifier: str = Field(..., description="Mã số sinh viên hoặc Email", example="23IT999")
     password: str = Field(..., description="Mật khẩu", example="matkhau123")
 
 

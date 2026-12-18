@@ -55,6 +55,7 @@ interface ChatSession {
 const CHAT_MODEL_LABELS: Record<ChatModelId, string> = {
   "qwen-base": "Qwen 2.5 7B gốc",
   "qwen-vku-qlora": "Qwen 2.5 7B fine-tune VKU",
+  "qwen-vku-qlora-v2": "Qwen 2.5 7B fine-tune VKU v2",
 };
 const elapsedSecondsFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
@@ -507,6 +508,9 @@ export const StreamingChatBox: React.FC = () => {
                 <option value="qwen-base">{CHAT_MODEL_LABELS["qwen-base"]}</option>
                 {(modelId === "qwen-vku-qlora" || modelCatalog?.some((model) => model.id === "qwen-vku-qlora")) && (
                   <option value="qwen-vku-qlora">{CHAT_MODEL_LABELS["qwen-vku-qlora"]}</option>
+                )}
+                {(modelId === "qwen-vku-qlora-v2" || modelCatalog?.some((model) => model.id === "qwen-vku-qlora-v2" && model.available)) && (
+                  <option value="qwen-vku-qlora-v2">{CHAT_MODEL_LABELS["qwen-vku-qlora-v2"]}</option>
                 )}
               </select>
             </div>

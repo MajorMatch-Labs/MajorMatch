@@ -124,6 +124,7 @@ def init_db():
             initial_readiness_score REAL,
             curriculum_cohort_year INTEGER,
             curriculum_sources TEXT NOT NULL DEFAULT '[]',
+            roadmap_basis TEXT NOT NULL DEFAULT 'unknown',
             phases_data TEXT NOT NULL,
             completed_items TEXT NOT NULL DEFAULT '{}',
             created_at TEXT NOT NULL,
@@ -135,19 +136,33 @@ def init_db():
             old_columns = {row["name"] for row in columns}
             cohort = "curriculum_cohort_year" if "curriculum_cohort_year" in old_columns else "NULL"
             sources = "COALESCE(curriculum_sources, '[]')" if "curriculum_sources" in old_columns else "'[]'"
+            basis = (
+                "COALESCE(roadmap_basis, 'unknown')" if "roadmap_basis" in old_columns
+                else f"CASE WHEN {sources} != '[]' THEN 'vku_curriculum' ELSE 'unknown' END"
+            )
             conn.execute(f"""
                 INSERT INTO roadmaps (student_id, target_major_id, target_major_name,
-                    job_readiness_percentage, initial_readiness_score, curriculum_cohort_year, curriculum_sources,
+                    job_readiness_percentage, initial_readiness_score, curriculum_cohort_year, curriculum_sources, roadmap_basis,
                     phases_data, completed_items, created_at, updated_at)
                 SELECT student_id, target_major_id, target_major_name,
-                    job_readiness_percentage, job_readiness_percentage, {cohort}, {sources},
+                    job_readiness_percentage, job_readiness_percentage, {cohort}, {sources}, {basis},
                     phases_data, completed_items, created_at, updated_at
                 FROM roadmaps_legacy
             """)
             conn.execute("DROP TABLE roadmaps_legacy")
-        elif columns and not any(row["name"] == "initial_readiness_score" for row in columns):
-            conn.execute("ALTER TABLE roadmaps ADD COLUMN initial_readiness_score REAL")
-            conn.execute("UPDATE roadmaps SET initial_readiness_score = job_readiness_percentage")
+        elif columns:
+            old_columns = {row["name"] for row in columns}
+            if "initial_readiness_score" not in old_columns:
+                conn.execute("ALTER TABLE roadmaps ADD COLUMN initial_readiness_score REAL")
+                conn.execute("UPDATE roadmaps SET initial_readiness_score = job_readiness_percentage")
+            if "roadmap_basis" not in old_columns:
+                conn.execute("ALTER TABLE roadmaps ADD COLUMN roadmap_basis TEXT NOT NULL DEFAULT 'unknown'")
+                conn.execute("""
+                    UPDATE roadmaps SET roadmap_basis = CASE
+                        WHEN COALESCE(curriculum_sources, '[]') != '[]' THEN 'vku_curriculum'
+                        ELSE 'unknown'
+                    END
+                """)
         conn.execute("""
         CREATE TABLE IF NOT EXISTS assessments (
             student_id TEXT PRIMARY KEY,
@@ -332,6 +347,7 @@ def roadmap_record(row: sqlite3.Row) -> dict[str, Any]:
         "student_id": row["student_id"], "target_major_id": row["target_major_id"],
         "target_major": row["target_major_name"], "curriculum_cohort_year": row["curriculum_cohort_year"],
         "curriculum_sources": json.loads(row["curriculum_sources"]),
+        "roadmap_basis": row["roadmap_basis"],
         "job_readiness_percentage": row["job_readiness_percentage"],
         "readiness_score": row["job_readiness_percentage"], "phases": phases, "semesters": phases,
         "initial_readiness_score": row["initial_readiness_score"],
@@ -1401,11 +1417,19 @@ async def compute_roadmap(req_json, student_id):
             readiness_value = data.get("job_readiness_percentage")
             phases = data.get("phases", data.get("semesters"))
             sources = data.get("curriculum_sources")
+            roadmap_basis = data.get("roadmap_basis")
+            valid_sources = (
+                isinstance(sources, list)
+                and all(isinstance(source, str) and source.startswith("https://") for source in sources)
+            )
+            source_state_valid = (
+                (roadmap_basis == "vku_curriculum" and valid_sources and bool(sources))
+                or (roadmap_basis == "general_career" and valid_sources and not sources)
+            )
             if (target_major_id != major_id or data.get("curriculum_cohort_year") != cohort
                     or not isinstance(target_major_name, str) or not target_major_name.strip()
                     or not isinstance(phases, list) or len(phases) != 3
-                    or not isinstance(sources, list) or not sources
-                    or not all(isinstance(source, str) and source.startswith("https://") for source in sources)):
+                    or not source_state_valid):
                 raise HTTPException(502, "Lộ trình thiếu dữ liệu chương trình, khóa hoặc nguồn hợp lệ.")
             if readiness_value is not None and (not isinstance(readiness_value, (int, float)) or not 0 <= readiness_value <= 100):
                 raise HTTPException(502, "Điểm lộ trình không hợp lệ.")
@@ -1427,23 +1451,25 @@ def save_roadmap(conn, student_id, data):
     readiness_value = data.get("job_readiness_percentage")
     phases = data.get("phases", data.get("semesters"))
     sources = data["curriculum_sources"]
+    roadmap_basis = data.get("roadmap_basis") or ("vku_curriculum" if sources else "unknown")
     cohort = data["curriculum_cohort_year"]
     now_str = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     conn.execute("""
     INSERT INTO roadmaps (student_id, target_major_id, target_major_name, job_readiness_percentage, initial_readiness_score,
-        curriculum_cohort_year, curriculum_sources, phases_data, completed_items, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)
+        curriculum_cohort_year, curriculum_sources, roadmap_basis, phases_data, completed_items, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)
     ON CONFLICT(student_id, target_major_id) DO UPDATE SET
         target_major_name = excluded.target_major_name,
         job_readiness_percentage = excluded.job_readiness_percentage,
         initial_readiness_score = excluded.initial_readiness_score,
         curriculum_cohort_year = excluded.curriculum_cohort_year,
         curriculum_sources = excluded.curriculum_sources,
+        roadmap_basis = excluded.roadmap_basis,
         phases_data = excluded.phases_data,
         completed_items = excluded.completed_items,
         updated_at = excluded.updated_at;
     """, (student_id, target_major_id, target_major_name, readiness_value, readiness_value, cohort,
-          json.dumps(sources), json.dumps(phases, ensure_ascii=False), now_str, now_str))
+          json.dumps(sources), roadmap_basis, json.dumps(phases, ensure_ascii=False), now_str, now_str))
     row = conn.execute("SELECT * FROM roadmaps WHERE student_id = ? AND target_major_id = ?",
                        (student_id, target_major_id)).fetchone()
     return roadmap_record(row)
@@ -1766,6 +1792,12 @@ async def update_user_profile_cloud(req: UpdateProfileRequest, student_id: str =
 
         query = f"UPDATE user_profiles SET {', '.join(updates)} WHERE student_id = ?"
         cursor.execute(query, params)
+
+    if req.full_name is not None and req.full_name.strip():
+        cursor.execute(
+            "UPDATE users SET full_name = ?, updated_at = ? WHERE student_id = ?",
+            (req.full_name.strip(), now_str, student_id),
+        )
 
     conn.commit()
     conn.close()

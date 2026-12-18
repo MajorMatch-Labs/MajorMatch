@@ -1,6 +1,6 @@
 """
-Script chuẩn hóa và nạp dữ liệu sinh viên đại học thực tế cho CSDL MajorMatch.
-Dọn dẹp các ID rác (calculate-match, student_demo_1) và gán họ tên sinh viên Việt Nam chuẩn mực.
+Script chuẩn hóa và nạp dữ liệu sinh viên giả lập cho CSDL MajorMatch.
+Dọn dẹp các ID rác (calculate-match, student_demo_1) và gán định danh thử nghiệm.
 """
 
 import sqlite3
@@ -39,9 +39,9 @@ for table in ["user_profiles", "assessments", "roadmaps", "riasec_surveys"]:
 # 2. DANH SÁCH SINH VIÊN ĐẠI HỌC VKU CHUẨN MỰC
 STUDENTS = [
     {
-        "student_id": "23IT196",
-        "full_name": "Đặng Long Nhật",
-        "email": "nhatdl.23it@vku.udn.vn",
+        "student_id": "23DEMO001",
+        "full_name": "Sinh viên mẫu 01",
+        "email": "demo01@example.org",
         "university": "Trường ĐH Công nghệ Thông tin & Truyền thông Việt - Hàn (VKU)",
         "major": "Kỹ thuật Đám mây & Trí tuệ Nhân tạo",
         "cohort": "K23 (2023 - 2027)",
@@ -60,9 +60,9 @@ STUDENTS = [
         }
     },
     {
-        "student_id": "21IT001",
-        "full_name": "Nguyễn Văn An",
-        "email": "annv.21it@vku.udn.vn",
+        "student_id": "23DEMO002",
+        "full_name": "Sinh viên mẫu 02",
+        "email": "demo02@example.org",
         "university": "Trường ĐH Công nghệ Thông tin & Truyền thông Việt - Hàn (VKU)",
         "major": "Khoa học Dữ liệu & Trí tuệ Nhân tạo",
         "cohort": "K21 (2021 - 2025)",
@@ -79,9 +79,9 @@ STUDENTS = [
         }
     },
     {
-        "student_id": "22IT045",
-        "full_name": "Trần Thị Mai Chi",
-        "email": "chittm.22it@vku.udn.vn",
+        "student_id": "23DEMO003",
+        "full_name": "Sinh viên mẫu 03",
+        "email": "demo03@example.org",
         "university": "Trường ĐH Công nghệ Thông tin & Truyền thông Việt - Hàn",
         "major": "Kỹ thuật Phần mềm",
         "cohort": "K22 (2022 - 2026)",
@@ -98,9 +98,9 @@ STUDENTS = [
         }
     },
     {
-        "student_id": "22IT102",
-        "full_name": "Lê Hoàng Long",
-        "email": "longlh.22it@vku.udn.vn",
+        "student_id": "23DEMO004",
+        "full_name": "Sinh viên mẫu 04",
+        "email": "demo04@example.org",
         "university": "Trường ĐH Công nghệ Thông tin & Truyền thông Việt - Hàn",
         "major": "An toàn Thông tin",
         "cohort": "K22 (2022 - 2026)",
@@ -117,9 +117,9 @@ STUDENTS = [
         }
     },
     {
-        "student_id": "21IT089",
-        "full_name": "Phạm Quốc Bảo",
-        "email": "baopq.21it@vku.udn.vn",
+        "student_id": "23DEMO005",
+        "full_name": "Sinh viên mẫu 05",
+        "email": "demo05@example.org",
         "university": "Trường ĐH Công nghệ Thông tin & Truyền thông Việt - Hàn",
         "major": "Hệ thống Thông tin Quản lý",
         "cohort": "K21 (2021 - 2025)",
@@ -136,9 +136,9 @@ STUDENTS = [
         }
     },
     {
-        "student_id": "22IT088",
-        "full_name": "Nguyễn Văn Hoàng",
-        "email": "hoangnv.22it@vku.udn.vn",
+        "student_id": "23DEMO006",
+        "full_name": "Sinh viên mẫu 06",
+        "email": "demo06@example.org",
         "university": "Trường ĐH Công nghệ Thông tin & Truyền thông Việt - Hàn (VKU)",
         "major": "Công nghệ Thông tin",
         "cohort": "K22 (2022 - 2026)",
@@ -155,9 +155,9 @@ STUDENTS = [
         }
     },
     {
-        "student_id": "22IT115",
-        "full_name": "Võ Thanh Phong",
-        "email": "phongvt.22it@vku.udn.vn",
+        "student_id": "23DEMO007",
+        "full_name": "Sinh viên mẫu 07",
+        "email": "demo07@example.org",
         "university": "Trường ĐH Công nghệ Thông tin & Truyền thông Việt - Hàn (VKU)",
         "major": "Kỹ thuật Phần mềm",
         "cohort": "K22 (2022 - 2026)",

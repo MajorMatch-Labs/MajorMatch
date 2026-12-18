@@ -97,4 +97,6 @@ Lộ trình triển khai Backend HPC được chia thành 6 bước tuần tự,
 - [x] Compare base Qwen + retrieved evidence against QLoRA Qwen + the same evidence on all 125 held-out examples. Mechanical exact code/title match: 92.8% -> 96.8%; citation match: 1.6% -> 100%; evidence-unsupported course-code mentions: 1.6% -> 0%. The set is auto-verified, not human-reviewed; source documents overlap across splits, so this is a pipeline result, not an academic accuracy claim. Local report: `artifacts/vku-qlora-evaluation/20261211T003030Z.json`.
 - [ ] Build and human-review an independent fact/citation/abstention evaluation set. The completed held-out run does not include human assessment or a true no-answer/wrong-cohort benchmark.
 - [ ] Review VKU course/program discrepancies and `7480201DT` coverage; approve source records before importing any RAG passages.
-- [x] Keep the deployed Ollama model unchanged; `serving_model_switched=false` in the training manifest. Adapter export and serving integration remain deferred pending human evaluation and corpus approval.
+- [x] Provide an opt-in model picker in local chat for the VKU adapter and the original Ollama model.
+- [x] Let the selected chat model decide when to call VKU lookup and show real request stages at the composer.
+- [ ] Prepare production adapter serving after human evaluation and corpus approval.

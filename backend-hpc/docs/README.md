@@ -1,4 +1,6 @@
 # TÀI LIỆU KỸ THUẬT BACKEND HPC (PRIVATE COMPUTE ENGINE)
+
+[Luồng hiện tại](../../docs/02-architecture/MAJORMATCH_SYSTEM_FLOW.md) · [Chạy đầy đủ trên Windows](../../docs/README.md#chạy-nhanh-trên-windows) · [Ollama và adapter](VKU_OLLAMA_LOCAL.md) · [Benchmark v2](VKU_QLORA_V2_LOCAL_RESULTS.md). Hướng dẫn chạy FastAPI đơn lẻ bên dưới dành cho phát triển HPC.
 ## HỆ THỐNG CỐ VẤN HỌC TẬP & ĐỊNH HƯỚNG NGHỀ NGHIỆP MAJORMATCH
 
 Thư mục này chứa toàn bộ hồ sơ kỹ thuật, nhật ký phát triển, lộ trình triển khai và thông số công nghệ của máy chủ tính toán nội bộ (`backend-hpc`).

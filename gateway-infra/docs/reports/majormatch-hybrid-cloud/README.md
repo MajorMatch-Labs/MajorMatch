@@ -7,13 +7,6 @@
 **Lớp học phần:** Điện toán đám mây (4)  
 **Giảng viên hướng dẫn:** TS. Nguyễn Hà Huy Cường
 
-| Thành viên | Mã sinh viên |
-| --- | --- |
-| Nguyễn Văn Hoàng | 23IT088 |
-| Đặng Long Nhật | 23IT196 |
-| Nguyễn Thị Ánh Vy | 23IT323 |
-| Trần Thanh Phong | 23IT211 |
-
 Tài liệu gồm 21 trang: mở đầu, ba chương, kết luận và tài liệu tham khảo.
 
 1. Cơ sở lý thuyết và công nghệ sử dụng.

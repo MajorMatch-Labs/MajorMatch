@@ -1,5 +1,7 @@
 # TÀI LIỆU HƯỚNG DẪN TRIỂN KHAI HỆ THỐNG SẢN XUẤT (PRODUCTION DEPLOYMENT GUIDE)
 
+**Trạng thái 13/12/2026.** Quy trình local, triển khai AWS và phép thử SQS emulator là ba môi trường riêng. Xem [chạy local](../README.md#chạy-nhanh-trên-windows) và [triển khai SQS/CloudWatch](SQS_CLOUDWATCH_LOG.md). Model v2 được xác nhận trên Ollama local. Stack SQS/CloudWatch mới được kiểm tra qua emulator và lint mẫu CloudFormation.
+
 ## TÊN DỰ ÁN: MAJORMATCH
 ### Quy trình Triển khai Phân tán trên Vercel PaaS, Cloudflare Tunnel Edge Gateway và Private Node
 **Mã tài liệu:** MM-DOC-04-DEPLOY  

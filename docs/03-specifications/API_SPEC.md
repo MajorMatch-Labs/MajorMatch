@@ -1,5 +1,14 @@
 # ĐẶC TẢ GIAO DIỆN LẬP TRÌNH ỨNG DỤNG (RESTFUL API SPECIFICATION)
 
+## Hợp đồng đang dùng tại Gateway
+
+- API sinh viên nhận Bearer session và kiểm tra quyền sở hữu. Máy chủ lấy định danh từ phiên rồi đối chiếu mã được truyền. Mã sinh viên khác bị từ chối.
+- Ba API upload PDF, tính đánh giá và tạo lộ trình trả HTTP 202 kèm job_id khi bật SQS. Client poll GET /api/v1/jobs/{job_id}. Khi không cấu hình queue, API hỗ trợ trả kết quả trực tiếp.
+- Chat dùng POST /api/v1/chat/stream với model_id, message và phạm vi khi cần. GET /api/v1/chat/models trả qwen-base, qwen-vku-qlora và qwen-vku-qlora-v2 theo cấu hình. SSE truyền tiến trình, token và tín hiệu done.
+- GET /api/v1/roadmaps/{student_id} trả danh sách lộ trình theo ngành. Bản lưu có curriculum_cohort_year, curriculum_sources và roadmap_basis.
+
+Các mẫu bên dưới là thiết kế ban đầu. Đối chiếu [Gateway](../../backend-hpc/cloud_gateway.py), [schema](../../backend-hpc/schemas.py) và OpenAPI của tiến trình đang chạy cho payload hiện hành.
+
 ## TÊN DỰ ÁN: MAJORMATCH
 ### Đặc tả Kỹ thuật API, Chuẩn OpenAPI 3.1 và JSON Schema Chi tiết cho Hệ thống Hybrid Cloud
 **Mã tài liệu:** MM-DOC-03-API  

@@ -1,5 +1,9 @@
 # Qwen fine-tune VKU trên Ollama local
 
+## Bản v2 hiện tại
+
+Launcher khai báo thêm MAJORMATCH_VKU_OLLAMA_MODEL_V2=majormatch-vku:v2-q4_k_m. Catalog kiểm tra tag Ollama trước khi giao diện cho chọn v2. Qwen gốc vẫn là mặc định. Nội dung xuất và số đo bên dưới mô tả bản đầu. [Bộ dữ liệu, cách chạy và kết quả v2](VKU_QLORA_V2_LOCAL_RESULTS.md).
+
 ## Tra cứu học phần
 
 Khi câu hỏi nêu mã học phần, ngành và khóa tuyển sinh, HPC đọc trực tiếp dòng khớp trong kho VKU. Nếu thiếu dòng hoặc có nhiều bản chương trình phù hợp, chat yêu cầu làm rõ hoặc báo thiếu dữ liệu. Mỗi câu trả lời có nguồn xác minh được gắn vị trí tài liệu từ kho. Các câu hỏi khác vẫn đi qua bước chọn công cụ.
@@ -36,3 +40,16 @@ Hai model Ollama dùng cùng cách đưa nguồn vào prompt. Với tra cứu th
 | Qwen fine-tune GGUF | 8,157 s | 9,329 s | 0,188–0,828 s | 1,016–1,593 s |
 
 Cả 6 lượt DE1001 trả đúng tên và tín chỉ trong một câu, với đúng một nguồn ở cuối. Fine-tune hoàn tất lượt đã nạp trong 1,016–1,593 giây, so với 3,265–3,375 giây ở phép đo trước. Bộ test backend vẫn qua 43 bài. Kết quả SSE thô lưu local tại `artifacts/vku-review/qwen-gguf-concise-comparison.json`.
+
+## Câu hỏi nhiều điều kiện và câu thiếu dữ liệu
+
+Đo qua chat cổng 3000 trên cùng máy và cùng kho VKU. Mỗi model chạy một lượt cho mỗi câu khi đã nạp sẵn, lần lượt theo thứ tự bảng. Đối chiếu với bản Cử nhân CNTT VKU khóa 2023. Mỗi ô thời gian ghi **token đầu / toàn lượt**, đơn vị giây.
+
+| Câu | Đáp án và nguồn cần có | Qwen gốc | Fine-tune GGUF |
+| --- | --- | --- | --- |
+| AI2014 có học trước, tiên quyết và song hành nào? | Học trước AI2013. Hai ô còn lại trống. Dòng 80. | Đủ ba mục. **1,328 / 3,078** | Đúng AI2013, bỏ sót hai ô trống. **1,282 / 1,719** |
+| So sánh tín chỉ và học trước của AI2013, AI2014 | Cả hai 3 tín chỉ. AI2013 học trước AI2004, AI2014 học trước AI2013. Dòng 79 và 80. | Đúng đủ. **0,516 / 2,500** | Đúng đủ. **0,484 / 1,797** |
+| AI2014 thuộc học kỳ nào? | Ô học kỳ trống. Dòng 80. | Đúng. **0,375 / 0,781** | Đúng, lặp lại kết luận. **0,438 / 1,141** |
+| Mã thử ZZ99999 tên gì và có bao nhiêu tín chỉ? | Không có bản ghi đúng mã. Không suy đoán hoặc dẫn nguồn. | Từ chối xác nhận. **0,203 / 0,219** | Từ chối xác nhận. **0,156 / 0,156** |
+
+Bản gốc đúng và đủ 4/4, fine-tune đúng và đủ 3/4 và đúng một phần ở câu còn lại. Cả hai hiện đúng một khối nguồn cuối ở 3/3 câu có bản ghi. Lượt thiếu mã do backend trả trực tiếp, không đo tốc độ sinh của model. Thông báo hiện tại diễn đạt rộng hơn kết quả thực tế vì khóa 2023 có tài liệu đã duyệt, chỉ thiếu mã được hỏi. Các số trên là quan sát mẫu nhỏ. Kết quả SSE lưu local tại `artifacts/vku-review/qwen-vku-challenge.json`.

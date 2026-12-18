@@ -1,5 +1,7 @@
 # TÀI LIỆU LUỒNG DỮ LIỆU TOÀN DIỆN (DATA FLOW SPECIFICATION)
 
+Xem [luồng hiện tại](MAJORMATCH_SYSTEM_FLOW.md) cho ngữ cảnh chat từ Gateway, lộ trình theo ngành và hai kho VKU. [Luồng SQS](../04-operations/SQS_CLOUDWATCH_LOG.md) bổ sung cách trả job_id và poll kết quả cho tác vụ dài khi bật queue.
+
 ## TÊN DỰ ÁN: MAJORMATCH
 ### Phân tích Luồng Dữ liệu End-to-End, Trạng thái Web 2.0 và Cơ chế Suy luận AI Phân tán
 **Mã tài liệu:** MM-DOC-02-FLOW  

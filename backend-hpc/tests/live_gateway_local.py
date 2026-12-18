@@ -58,10 +58,13 @@ def main():
     assert frames[-1].get("done") and "Python" in body, body
     print("PASS actual Qwen SSE with a skill from the Gateway profile", flush=True)
 
-    roadmap = call("/api/v1/roadmap/generate", status=503, token=token, data={"target_major_id": "CS_DATA_AI"})
-    assert "CTĐT" in roadmap
-    assert json.loads(call(f"/api/v1/roadmaps/{owner}", token=token))["roadmaps"] == []
-    print("PASS missing curriculum stops generation and does not save a plan", flush=True)
+    roadmap = json.loads(call("/api/v1/roadmap/generate", token=token, data={"target_major_id": "CS_DATA_AI"}))
+    assert roadmap["roadmap_basis"] == "general_career" and not roadmap["curriculum_sources"]
+    assert len(roadmap["phases"]) == 3
+    assert all(not phase.get("recommended_courses") for phase in roadmap["phases"])
+    saved = json.loads(call(f"/api/v1/roadmaps/{owner}", token=token))["roadmaps"]
+    assert len(saved) == 1 and saved[0]["roadmap_basis"] == "general_career"
+    print("PASS missing VKU mapping falls back to a saved general Qwen roadmap", flush=True)
 
     for student_id, active in accounts:
         call("/api/v1/auth/logout", token=active, data={})

@@ -1,5 +1,7 @@
 # TÀI LIỆU KIẾN TRÚC HỆ THỐNG TOÀN DIỆN (SYSTEM ARCHITECTURE DOCUMENT)
 
+Kiến trúc vận hành ngày 13/12/2026 được mô tả trong [Luồng hệ thống hiện tại](MAJORMATCH_SYSTEM_FLOW.md). Bản thiết kế bên dưới giữ bối cảnh ban đầu của các tầng và tích hợp.
+
 ## TÊN DỰ ÁN: MAJORMATCH
 
 ### Kiến trúc Hybrid Cloud Multi-tier và Mô hình Xử lý Trí tuệ Nhân tạo Phân tán

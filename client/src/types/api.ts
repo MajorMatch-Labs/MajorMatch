@@ -105,8 +105,10 @@ export interface MajorMatchRankItem {
   rank: number;
   description?: string;
   recommendation_scope_note?: string;
+  recommendation_scope_note_en?: string;
   recommendation_source?: string;
   benchmark_source?: string;
+  benchmark_source_en?: string;
   required_skills?: string[];
   /** null means the submitted profile has no academic evidence for comparison. */
   profile_unmatched_skills?: string[] | null;
@@ -203,6 +205,7 @@ export interface RoadmapGenerationResponse {
   student_id?: string;
   curriculum_cohort_year?: number;
   curriculum_sources?: string[];
+  roadmap_basis?: "vku_curriculum" | "general_career" | "unknown";
   target_major: string;
   target_major_id?: string;
   readiness_score: number | null;

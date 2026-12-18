@@ -29,19 +29,24 @@ CAREER_TAG_LABELS = {
     "embedded_iot": "IoT & Hệ thống nhúng",
 }
 
-CAREER_STANDARD_SOURCE = (
-    "The current short survey uses RIASEC categories but is a project questionnaire, "
-    "not a validated standardized instrument."
-)
-BENCHMARK_SOURCE = (
+BENCHMARK_SOURCE_EN = (
     "Legacy internal MAJOR_BENCHMARKS configuration; not yet replaced with versioned international occupational data."
+)
+BENCHMARK_SOURCE_VI = (
+    "cấu hình MAJOR_BENCHMARKS nội bộ cũ của dự án; chưa được thay bằng bộ dữ liệu nghề quốc tế có phiên bản."
+)
+CAREER_STANDARD_SOURCE_EN = (
+    "The current short survey uses RIASEC categories but is a project-built questionnaire, "
+    "not a validated standardized instrument. Versioned international occupational data "
+    "has not been loaded, so current benchmark scores do not represent international standards."
 )
 
 
 def _recommendation_scope_note(career_tag_id: str, major_id: str) -> Optional[str]:
     return (
-        f"Hướng nghề dùng khảo sát RIASEC hiện tại. {CAREER_STANDARD_SOURCE} "
-        "Chuẩn nghề quốc tế có phiên bản chưa được nạp; điểm tham chiếu hiện tại không phải chuẩn quốc tế."
+        "Hướng nghề dựa trên bảng hỏi ngắn do dự án tự xây, sử dụng các nhóm RIASEC; "
+        "đây chưa phải công cụ chuẩn hóa đã được kiểm định. Dữ liệu chuẩn nghề quốc tế "
+        "chưa được nạp, nên điểm tham chiếu hiện tại không đại diện cho chuẩn quốc tế."
     )
 
 
@@ -98,7 +103,8 @@ def _major_profile_data(
         })
 
     return {
-        "benchmark_source": BENCHMARK_SOURCE,
+        "benchmark_source": BENCHMARK_SOURCE_VI,
+        "benchmark_source_en": BENCHMARK_SOURCE_EN,
         "required_skills": sorted(key_skills),
         "profile_unmatched_skills": unmatched_skills,
         "radar_data": radar_data,
@@ -340,6 +346,7 @@ async def generate_ai_assessment(request: CalculateMatchRequest) -> CalculateMat
             rank=index,
             description=item["explanation"],
             recommendation_scope_note=_recommendation_scope_note(item["career_tag_id"], item["major_id"]),
+            recommendation_scope_note_en=CAREER_STANDARD_SOURCE_EN,
             recommendation_source="AI-GENERATED",
             **_major_profile_data(item["major_id"], user_vector, has_academic_evidence, evidenced_skills),
         )

@@ -288,8 +288,9 @@ export class ApiService {
     }));
 
     if (!res.ok) {
-      const errorText = await res.text().catch(() => "");
-      throw new Error(`Sinh lộ trình học tập thất bại (HTTP ${res.status}): ${errorText}`);
+      const errorBody = await res.json().catch(() => null);
+      const detail = typeof errorBody?.detail === "string" ? errorBody.detail : null;
+      throw new Error(detail || `Sinh lộ trình học tập thất bại (HTTP ${res.status}).`);
     }
 
     return this.normalizeRoadmap(await res.json(), payload);
@@ -323,6 +324,7 @@ export class ApiService {
       target_major_id: data.target_major_id || payload?.target_major_id,
       curriculum_cohort_year: data.curriculum_cohort_year ?? undefined,
       curriculum_sources: data.curriculum_sources ?? [],
+      roadmap_basis: data.roadmap_basis ?? (data.curriculum_sources?.length ? "vku_curriculum" : "unknown"),
       job_readiness_percentage: readiness ?? undefined,
       readiness_score: readiness,
       initial_readiness_score: data.initial_readiness_score ?? readiness,
@@ -799,7 +801,7 @@ export class ApiService {
    * Endpoint: POST /api/v1/user/{student_id}/profile
    */
   static async updateUserProfile(
-    studentId: string = "23IT196",
+    studentId: string,
     payload: {
       cumulative_gpa?: number;
       gpa?: number;

@@ -1,5 +1,7 @@
 # HƯỚNG DẪN CÀI ĐẶT VÀ THIẾT LẬP MÔI TRƯỜNG PHÁT TRIỂN (SETUP & INSTALLATION GUIDE)
 
+Để chạy đủ web, Gateway, HPC và Ollama trên một máy Windows, dùng [lệnh chạy local đã kiểm tra](../README.md#chạy-nhanh-trên-windows). Các phần bên dưới dùng để chuẩn bị từng môi trường.
+
 ## TÊN DỰ ÁN: MAJORMATCH
 ### Hướng dẫn Cài đặt Cục bộ trên Môi trường Phân tán: Vercel CLI, Termux Ubuntu và Private HPC Node
 **Mã tài liệu:** MM-DOC-04-SETUP  

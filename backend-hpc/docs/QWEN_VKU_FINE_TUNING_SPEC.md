@@ -1,5 +1,7 @@
 # Qwen fine-tuning for VKU-focused advising
 
+**Bản cập nhật 13/12/2026.** Nội dung bên dưới ghi thí nghiệm QLoRA đời đầu. [Báo cáo v2](VKU_QLORA_V2_LOCAL_RESULTS.md) ghi lượt pilot, xuất Ollama local và 27 lượt SSE. Kết quả hai đợt có điều kiện đo khác nhau.
+
 Status: corrected course-code-disjoint QLoRA training and a 125-example held-out comparison are complete. The adapter is local at `../artifacts/vku-qlora/20261210T222659Z/`; it is not deployed. The comparison improved mechanical exact code/title match from 92.8% to 96.8% and source citation match from 1.6% to 100% on the auto-verified set. This is not a human-reviewed academic accuracy benchmark, and source documents overlap across splits. All 113 VKU source records still require provenance and content review before RAG indexing. See [VKU_ASSISTANT_RAG_QLORA_SPEC.md](./VKU_ASSISTANT_RAG_QLORA_SPEC.md).
 
 ## Goal

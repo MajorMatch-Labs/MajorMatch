@@ -1,5 +1,20 @@
 # TÀI LIỆU CẤU HÌNH BIẾN MÔI TRƯỜNG (ENVIRONMENT CONFIGURATION SPECIFICATION)
 
+## Cấu hình đang dùng trong lần thử local
+
+| Tiến trình | Biến hoặc tham số | Giá trị trong lần thử |
+| --- | --- | --- |
+| Client | NEXT_PUBLIC_API_URL | http://127.0.0.1:18080 |
+| Gateway | HPC_BASE_URL | http://127.0.0.1:8017 |
+| HPC | OLLAMA_BASE_URL | http://127.0.0.1:11435 |
+| HPC | OLLAMA_MODEL_NAME | qwen2.5:7b-instruct-q4_k_m |
+| HPC | MAJORMATCH_VKU_OLLAMA_MODEL | majormatch-vku:q4_k_m |
+| HPC | MAJORMATCH_VKU_OLLAMA_MODEL_V2 | majormatch-vku:v2-q4_k_m |
+| Gateway và HPC | MAJORMATCH_HPC_TOKEN | launcher tạo token dùng chung |
+| Gateway | MAJORMATCH_JOB_QUEUE_URL / MAJORMATCH_SQS_ENDPOINT | URL queue khi bật worker / endpoint emulator tùy chọn |
+
+Phần dưới lưu thiết kế cấu hình ban đầu. Ưu tiên [launcher](../../backend-hpc/scripts/start_local_qlora.ps1) và [log SQS](SQS_CLOUDWATCH_LOG.md) khi cấu hình bản hiện tại.
+
 ## TÊN DỰ ÁN: MAJORMATCH
 ### Ma trận Cấu hình Biến Môi trường, Quản trị Khóa Bí mật và Thiết lập Đa tầng
 **Mã tài liệu:** MM-DOC-04-ENV  

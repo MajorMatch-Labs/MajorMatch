@@ -377,7 +377,7 @@ async def save_assessment_endpoint(student_id: str, request_body: Dict[str, Any]
 @app.post(
     "/api/v1/roadmap/generate",
     response_model=RoadmapGenerationResponse,
-    summary="RAG truy xuất ChromaDB và Ollama Qwen 2.5 sinh lộ trình 3 giai đoạn",
+    summary="Qwen sinh 3 giai đoạn, ưu tiên học phần VKU đã xác minh và dùng lộ trình nghề nghiệp tổng quát khi thiếu nguồn",
     tags=["Roadmap"]
 )
 async def generate_roadmap(request_body: RoadmapGenerationRequest):
@@ -820,6 +820,12 @@ async def update_user_profile_endpoint(student_id: str, req: UpdateUserProfileLo
 
         query = f"UPDATE user_profiles SET {', '.join(updates)} WHERE student_id = ?"
         cursor.execute(query, params)
+
+    if req.full_name is not None and req.full_name.strip():
+        cursor.execute(
+            "UPDATE users SET full_name = ?, updated_at = ? WHERE student_id = ?",
+            (req.full_name.strip(), now_str, student_id),
+        )
 
     conn.commit()
     conn.close()

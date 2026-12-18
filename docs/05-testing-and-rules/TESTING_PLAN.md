@@ -1,5 +1,7 @@
 # KẾ HOẠCH KIỂM THỬ HỆ THỐNG TOÀN DIỆN (COMPREHENSIVE TESTING PLAN)
 
+Kết quả đã chạy được ghi riêng theo môi trường trong [kiểm thử phiên và quyền](../04-operations/STUDENT_ACCESS_GATEWAY_LOG.md), [SQS và CloudWatch](../04-operations/SQS_CLOUDWATCH_LOG.md) và [so sánh ba model](../../backend-hpc/docs/VKU_QLORA_V2_LOCAL_RESULTS.md). Kế hoạch bên dưới mô tả phạm vi kiểm thử.
+
 ## TÊN DỰ ÁN: MAJORMATCH
 ### Chiến lược Kiểm thử Đa tầng, Đo kiểm Chịu tải và Đảm bảo Chất lượng Hệ thống AI
 **Mã tài liệu:** MM-DOC-05-TEST  

@@ -126,7 +126,7 @@ export const AuthModal: React.FC = () => {
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="Ví dụ: 23IT196 hoặc nhatdl.23it@vku.udn.vn"
+                  placeholder="Ví dụ: 23IT999 hoặc student@example.org"
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input text-xs focus:outline-none"
                 />
               </div>
@@ -144,7 +144,7 @@ export const AuthModal: React.FC = () => {
                     required
                     value={studentId}
                     onChange={(e) => setStudentId(e.target.value.toUpperCase())}
-                    placeholder="Ví dụ: 23IT196"
+                    placeholder="Ví dụ: 23IT999"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input text-xs focus:outline-none uppercase"
                   />
                 </div>
@@ -178,7 +178,7 @@ export const AuthModal: React.FC = () => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="sinhvien@vku.udn.vn"
+                    placeholder="student@example.org"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl glass-input text-xs focus:outline-none"
                   />
                 </div>

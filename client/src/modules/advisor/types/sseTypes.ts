@@ -33,7 +33,7 @@ export interface ChatProgress {
   label: string;
 }
 
-export type ChatModelId = 'qwen-base' | 'qwen-vku-qlora';
+export type ChatModelId = 'qwen-base' | 'qwen-vku-qlora' | 'qwen-vku-qlora-v2';
 
 export interface ChatModelStatus {
   id: ChatModelId;

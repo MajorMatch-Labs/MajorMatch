@@ -38,6 +38,7 @@ interface AuthState {
   }) => Promise<boolean>;
   loginDemoStudent: () => void;
   logout: () => void;
+  updateUserDetails: (updates: Partial<Pick<StudentUser, "name" | "major" | "university" | "cohort">>) => void;
   checkAuthSession: () => Promise<void>;
   clearError: () => void;
 }
@@ -183,6 +184,17 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ isModalOpen: true, activeTab: "login" });
   },
 
+  updateUserDetails: (updates) => set((state) => {
+    if (!state.user) return {};
+    const user = { ...state.user, ...updates };
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("majormatch_auth_user", JSON.stringify(user));
+      } catch (_) {}
+    }
+    return { user };
+  }),
+
   logout: () => {
     if (typeof window !== "undefined") {
       try {
@@ -219,7 +231,13 @@ export const useAuthStore = create<AuthState>((set) => ({
           set({ user: null, token: null, isAuthenticated: false });
           return;
         }
+        user.name = verified.full_name || user.name;
+        user.email = verified.email || user.email;
+        user.university = verified.university || user.university;
+        user.major = verified.major || user.major;
+        user.cohort = verified.cohort || user.cohort;
         user.role = verified.role;
+        localStorage.setItem("majormatch_auth_user", JSON.stringify(user));
         set({ user, token: savedToken, isAuthenticated: true });
 
         const currentProfile = useProfileStore.getState().profile;

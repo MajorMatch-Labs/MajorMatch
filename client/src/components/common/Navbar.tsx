@@ -19,12 +19,14 @@ import {
   X
 } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useProfileStore } from "@/stores/useProfileStore";
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
   const [isDark, setIsDark] = useState<boolean>(true);
   const { user, isAuthenticated, openAuthModal, logout, checkAuthSession } = useAuthStore();
+  const { profile, selectedMajor, analysisResult } = useProfileStore();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -60,7 +62,14 @@ export const Navbar: React.FC = () => {
         { href: "/upload", label: "Khảo sát", icon: UploadCloud },
       ];
 
-  const displayName = user?.name ? user.name.trim().split(" ").slice(-1)[0] : "Sinh viên";
+  const isCurrentStudentProfile = !!user && profile?.student_id === user.studentId;
+  const profileDisplayName = isCurrentStudentProfile ? profile?.full_name?.trim() : "";
+  const profileMajor = isCurrentStudentProfile
+    ? analysisResult?.target_career || selectedMajor?.major_name
+    : "";
+  const accountDisplayName = profileDisplayName || user?.name || "Sinh viên";
+  const accountMajor = profileMajor || user?.major || "";
+  const displayName = accountDisplayName ? accountDisplayName.trim().split(" ").slice(-1)[0] : "Sinh viên";
   const avatarLetter = displayName.charAt(0).toUpperCase();
 
   return (
@@ -139,10 +148,10 @@ export const Navbar: React.FC = () => {
               {showProfileMenu && (
                 <div className="absolute right-0 mt-2 w-56 rounded-2xl glass-panel border border-slate-200 dark:border-slate-800 shadow-xl p-3 bg-white dark:bg-slate-900 animate-in fade-in zoom-in-95 duration-150 z-50">
                   <div className="px-2 py-1.5 border-b border-slate-200 dark:border-slate-800">
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">{user.name}</p>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">{accountDisplayName}</p>
                     <p className="text-[10px] text-slate-500 font-mono">MSSV: {user.studentId}</p>
                     <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium truncate mt-0.5">
-                      {user.major}
+                      {accountMajor}
                     </p>
                   </div>
                   <div className="pt-2 space-y-1">
